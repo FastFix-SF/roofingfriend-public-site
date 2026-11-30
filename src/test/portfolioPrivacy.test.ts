@@ -246,6 +246,12 @@ describe("portfolioPrivacy", () => {
     expect(
       parseCityFromAddressString("299 Paseo de San Carlos • San Jose, CA 95112")
     ).toBe("San Jose");
+    expect(parseCityFromAddressString("299 Paseo de San Carlos • Oakland, CA")).toBe(
+      "Oakland"
+    );
+    expect(
+      parseCityFromAddressString("500 Paseo de San Carlos, CA 94070 • Redwood City, CA")
+    ).toBe("Redwood City");
     expect(parseCityFromAddressString("123 Corte Madera Ave • Corte Madera, CA")).toBe(
       "Corte Madera"
     );

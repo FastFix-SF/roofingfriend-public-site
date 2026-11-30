@@ -28,11 +28,10 @@ describe("portfolioLoad", () => {
     expect(shouldClearPortfolioLoading(silentGen, silentGen)).toBe(true);
   });
 
-  it("does not end loading when a failed silent refetch finishes during first load", () => {
-    const owner = 1;
-    const silentFail = 2;
-    expect(shouldEndPortfolioLoading(silentFail, owner, silentFail)).toBe(false);
-    expect(shouldEndPortfolioLoading(owner, owner, owner)).toBe(true);
+  it("ends loading when the owner finishes even if a newer silent generation exists", () => {
+    expect(shouldEndPortfolioLoading(1, 1, 2)).toBe(true);
+    expect(shouldEndPortfolioLoading(2, 1, 2, { silent: true })).toBe(false);
+    expect(shouldEndPortfolioLoading(1, 1, 2, { silent: false })).toBe(true);
   });
 
   it("compares roof_type, category, and type in portfolio list equality", () => {

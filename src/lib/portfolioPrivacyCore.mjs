@@ -219,9 +219,7 @@ export function matchAllowlistedCityInText(text) {
   if (!text?.trim()) return null;
   const bullet = text.lastIndexOf("•");
   if (bullet >= 0) {
-    const afterBullet = text.slice(bullet + 1);
-    const fromBullet = matchAllowlistedCityInSegment(afterBullet);
-    if (fromBullet) return fromBullet;
+    return matchAllowlistedCityInSegment(text.slice(bullet + 1));
   }
   return matchAllowlistedCityInSegment(text);
 }

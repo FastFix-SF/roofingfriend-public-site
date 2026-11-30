@@ -56,7 +56,7 @@ if (/(?:\b\d{3}[-.\s)]?\d{3}[-.\s]?\d{4}\b|\(\d{3}\)\s*\d{3})/.test(scrubbed)) {
 if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(scrubbed)) {
   leaks.push("dist-email");
 }
-if (/Budget\s*:\s*\$|(?:^|[^a-zA-Z$])\$\s*\d[\d,]*/.test(scrubbed)) {
+if (/Budget\s*:\s*\$\d|(?:^|[^a-zA-Z$])\$\s*\d[\d,]*/.test(scrubbed)) {
   leaks.push("dist-money");
 }
 

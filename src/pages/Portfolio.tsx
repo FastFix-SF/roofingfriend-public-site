@@ -166,7 +166,8 @@ const Portfolio = () => {
         shouldEndPortfolioLoading(
           generation,
           loadingOwnerGeneration.current,
-          fetchGeneration.current
+          fetchGeneration.current,
+          { silent: Boolean(opts?.silent) }
         )
       ) {
         setLoading(false);
