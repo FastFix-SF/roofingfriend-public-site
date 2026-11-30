@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { shouldClearPortfolioLoading } from "@/lib/portfolioLoad";
+import {
+  portfolioListsEqual,
+  portfolioProjectRowEqual,
+  shouldClearPortfolioLoading,
+} from "@/lib/portfolioLoad";
+import {
+  nextAppliedSuccessGeneration,
+  shouldApplyPortfolioSuccess,
+} from "@/lib/portfolioLoadCoordinator";
+import type { PortfolioProject } from "@/lib/portfolioTypes";
 
 describe("portfolioLoad", () => {
   it("clears loading for the current generation even when the refetch was silent", () => {
@@ -15,5 +24,38 @@ describe("portfolioLoad", () => {
     const silentGen = 2;
     expect(shouldClearPortfolioLoading(firstGen, silentGen)).toBe(false);
     expect(shouldClearPortfolioLoading(silentGen, silentGen)).toBe(true);
+  });
+
+  it("compares roof_type, category, and type in portfolio list equality", () => {
+    const base: PortfolioProject = {
+      id: "a",
+      name: "Roofing, Oakland",
+      address: null,
+      description: null,
+      project_type: "residential",
+      project_category: "Residential",
+      roof_type: "Shingles",
+      is_public: true,
+      is_featured: false,
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    expect(portfolioProjectRowEqual(base, { ...base })).toBe(true);
+    expect(portfolioProjectRowEqual(base, { ...base, roof_type: "TPO" })).toBe(false);
+    expect(
+      portfolioListsEqual([base], [{ ...base, project_category: "Commercial" }])
+    ).toBe(false);
+  });
+
+  it("only applies portfolio success when generation is newest successful", () => {
+    let lastApplied = 0;
+    expect(shouldApplyPortfolioSuccess(1, lastApplied)).toBe(true);
+    lastApplied = nextAppliedSuccessGeneration(1, lastApplied);
+    expect(lastApplied).toBe(1);
+    // silent gen 2 failed — lastApplied stays 1; in-flight gen 1 success still applies
+    expect(shouldApplyPortfolioSuccess(1, lastApplied)).toBe(true);
+    expect(shouldApplyPortfolioSuccess(2, lastApplied)).toBe(true);
+    lastApplied = nextAppliedSuccessGeneration(2, lastApplied);
+    expect(lastApplied).toBe(2);
+    expect(shouldApplyPortfolioSuccess(1, lastApplied)).toBe(false);
   });
 });

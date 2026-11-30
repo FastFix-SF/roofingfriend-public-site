@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   parseCityFromAddressString,
+  inferCity,
   resolvePublicProjectName,
   looksLikePersonDashAddress,
   looksLikePersonCommaCity,
@@ -11,6 +12,8 @@ import {
 import {
   resolvePublicProjectNameFromProject,
   titleCaseCity,
+  sanitizePublicRoofType,
+  looksLikeInitialsPersonName,
 } from "@/lib/portfolioPrivacyCore.mjs";
 import type { PortfolioPhoto, PortfolioProject } from "@/lib/portfolioTypes";
 
@@ -121,5 +124,99 @@ describe("portfolioPrivacy", () => {
       created_at: "2025-08-13T21:35:31Z",
     };
     expect(resolvePublicProjectNameFromProject(gilmartin)).toBe("Metal Panels, Tiburon");
+  });
+
+  it("strips USA suffix and never uses US/USA or state codes as the city", () => {
+    expect(parseCityFromAddressString("3283 Burdeck Dr, Oakland, CA 94602, USA")).toBe("Oakland");
+    expect(parseCityFromAddressString("1630 172nd Ave, Hayward, CA 94541, USA")).toBe("Hayward");
+    expect(
+      parseCityFromAddressString("249 Santa Rosa Ave, San Francisco, CA 94112, USA")
+    ).toBe("San Francisco");
+    expect(parseCityFromAddressString("155 De Haro St, San Francisco, CA 94103, USA")).toBe(
+      "San Francisco"
+    );
+    expect(parseCityFromAddressString("524 Central Ave, San Francisco, CA 94117, USA")).toBe(
+      "San Francisco"
+    );
+    expect(parseCityFromAddressString("53 Linaria Way, Portola Valley, CA 94028, USA")).toBe(
+      "Portola Valley"
+    );
+    expect(parseCityFromAddressString("500 Main St, Seattle, WA 98101, USA")).toBe("Seattle");
+    expect(parseCityFromAddressString("Seattle, WA")).toBe("Seattle");
+  });
+
+  it("keeps St Helena as a city after Avenue/St street tokens", () => {
+    expect(parseCityFromAddressString("300 Oak Avenue St Helena, CA 94574")).toBe("St Helena");
+    expect(parseCityFromAddressString("123 Main Street, St Helena, CA 94574")).toBe("St Helena");
+    expect(parseCityFromAddressString("St Helena, CA 94574")).toBe("St Helena");
+    expect(parseCityFromAddressString("300 Oak Avenue St. Helena, CA 94574")).toMatch(/^St\.? Helena$/);
+    expect(parseCityFromAddressString("123 Main St Belmont")).toBe("Belmont");
+    expect(parseCityFromAddressString("123 Main St St Helena")).toBe("St Helena");
+  });
+
+  it("parses bare cities and city/state/zip without a trailing street suffix", () => {
+    expect(parseCityFromAddressString("Castro Valley, CA 94546")).toBe("Castro Valley");
+    expect(parseCityFromAddressString("San Carlos, CA 94070")).toBe("San Carlos");
+    expect(parseCityFromAddressString("American Canyon, CA 94503")).toBe("American Canyon");
+    expect(parseCityFromAddressString("500 Broadway San Carlos, CA 94070")).toBe("San Carlos");
+    expect(parseCityFromAddressString("Pleasanton, CA 94002-1234")).toBe("Pleasanton");
+    expect(
+      inferCity(baseProject({ name: "Brian Dougherty - Berkeley", address: null }))
+    ).toBe("Berkeley");
+  });
+
+  it("allowlists roof_type for marketing titles, badges, and alt text", () => {
+    expect(sanitizePublicRoofType("Fernanda Garcia")).toBe("Roofing");
+    const proj = baseProject({
+      name: "Fernanda Garcia, Oakland",
+      roof_type: "Fernanda Garcia",
+      address: "3283 Burdeck Dr, Oakland, CA 94602, USA",
+    });
+    expect(resolvePublicProjectName(proj)).toBe("Roofing, Oakland");
+    const photo: PortfolioPhoto = {
+      id: "ph",
+      project_id: "p1",
+      photo_url: "https://x.test/sign/a",
+      thumbnail_url: null,
+      caption: null,
+      photo_tag: "after",
+      is_highlighted_after: true,
+      is_highlighted_before: false,
+      uploaded_at: "2026-01-01T00:00:00Z",
+    };
+    const alt = portfolioPhotoAltText(proj, photo);
+    expect(alt).not.toMatch(/Fernanda|Garcia/i);
+    expect(alt).toMatch(/Roofing/i);
+  });
+
+  it("rejects VA person probes but keeps institutional VA titles", () => {
+    expect(looksLikeInitialsPersonName("VA Garcia")).toBe(true);
+    expect(
+      resolvePublicProjectNameFromProject(
+        baseProject({ name: "VA Garcia", roof_type: "Shingles", address: "San Jose, CA" })
+      )
+    ).toBe("Shingles, San Jose");
+    expect(
+      resolvePublicProjectNameFromProject(
+        baseProject({ name: "VA Garcia, San Jose", roof_type: "Flat Roof", address: null })
+      )
+    ).toBe("Flat Roof, Bay Area");
+    expect(
+      resolvePublicProjectNameFromProject(
+        baseProject({
+          name: "VA Smith 123 Oak Street San Jose",
+          roof_type: "TPO",
+          address: "123 Oak Street, San Jose, CA",
+        })
+      )
+    ).toBe("TPO, San Jose");
+    expect(
+      resolvePublicProjectNameFromProject(
+        baseProject({
+          name: "VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing",
+          roof_type: "TPO",
+        })
+      )
+    ).toContain("VA Seattle");
   });
 });

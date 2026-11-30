@@ -1,3 +1,6 @@
+import type { PortfolioPhoto, PortfolioProject } from "@/lib/portfolioTypes";
+import { photoMapsUrlsEqual } from "@/lib/portfolioPrivacyCore.mjs";
+
 /** Clear the portfolio grid skeleton when this fetch generation is still current. */
 export function shouldClearPortfolioLoading(
   requestGeneration: number,
@@ -6,19 +9,41 @@ export function shouldClearPortfolioLoading(
   return requestGeneration === currentGeneration;
 }
 
-export function portfolioListsEqual<T extends { id: string; name: string; is_featured: boolean | null }>(
-  a: T[],
-  b: T[]
+export type PortfolioViewLists = {
+  projects: PortfolioProject[];
+  featured: PortfolioProject[];
+  photoMap: Record<string, PortfolioPhoto[]>;
+};
+
+export function portfolioProjectRowEqual(
+  a: PortfolioProject,
+  b: PortfolioProject
+): boolean {
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.is_featured === b.is_featured &&
+    (a.roof_type ?? null) === (b.roof_type ?? null) &&
+    (a.project_category ?? null) === (b.project_category ?? null) &&
+    (a.project_type ?? null) === (b.project_type ?? null)
+  );
+}
+
+export function portfolioListsEqual(
+  a: PortfolioProject[],
+  b: PortfolioProject[]
 ): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    if (
-      a[i].id !== b[i].id ||
-      a[i].name !== b[i].name ||
-      a[i].is_featured !== b[i].is_featured
-    ) {
-      return false;
-    }
+    if (!portfolioProjectRowEqual(a[i], b[i])) return false;
   }
   return true;
+}
+
+export function portfolioViewEqual(a: PortfolioViewLists, b: PortfolioViewLists): boolean {
+  return (
+    portfolioListsEqual(a.projects, b.projects) &&
+    portfolioListsEqual(a.featured, b.featured) &&
+    photoMapsUrlsEqual(a.photoMap, b.photoMap)
+  );
 }

@@ -27,6 +27,12 @@ import {
   shouldClearPortfolioLoading,
 } from "@/lib/portfolioLoad";
 import {
+  nextAppliedSuccessGeneration,
+  shouldApplyPortfolioSuccess,
+} from "@/lib/portfolioLoadCoordinator";
+import { publicCategoryLabel, publicRoofTypeLabel } from "@/lib/portfolioDisplay";
+import { sanitizePhotoCaption } from "@/lib/portfolioPrivacy";
+import {
   ArrowLeft,
   ArrowRight,
   ChevronsLeftRight,
@@ -94,6 +100,7 @@ const Portfolio = () => {
   const [filterRoof, setFilterRoof] = useState<RoofFilter>("all");
   const [selected, setSelected] = useState<ProjectRow | null>(null);
   const fetchGeneration = useRef(0);
+  const lastAppliedSuccessGeneration = useRef(0);
 
   const loadPortfolio = useCallback(async (opts?: { silent?: boolean }) => {
     const generation = ++fetchGeneration.current;
@@ -103,11 +110,20 @@ const Portfolio = () => {
         body: { tenantId: ROOFINGFRIEND_TENANT_ID },
       });
       if (invErr) throw invErr;
-      if (generation !== fetchGeneration.current) return;
 
       const apiProjects = (data?.projects ?? []) as ProjectRow[];
       const apiPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
       const view = buildPortfolioViewFromApi(apiProjects, apiPhotos);
+
+      if (
+        !shouldApplyPortfolioSuccess(generation, lastAppliedSuccessGeneration.current)
+      ) {
+        return;
+      }
+      lastAppliedSuccessGeneration.current = nextAppliedSuccessGeneration(
+        generation,
+        lastAppliedSuccessGeneration.current
+      );
 
       setPhotoMap((prev) =>
         photoMapsUrlsEqual(prev, view.photoMap) ? prev : view.photoMap
@@ -125,8 +141,8 @@ const Portfolio = () => {
       }
       setError(null);
     } catch (e) {
-      if (generation !== fetchGeneration.current) return;
       if (opts?.silent) return;
+      if (generation !== fetchGeneration.current) return;
       const fallback = buildPortfolioViewOnApiFailure();
       setError((e as Error)?.message ?? "Failed to load portfolio");
       setPhotoMap(fallback.photoMap);
@@ -498,10 +514,10 @@ function PortfolioCard({
         )}
       </div>
       <div className="flex-1 flex flex-col p-5 space-y-2">
-        {(project.project_category || project.project_type || project.roof_type) && (
+        {(publicCategoryLabel(project) || project.roof_type) && (
           <span className="self-start inline-flex items-center rounded-full bg-[#b8893d]/10 text-[#a17832] text-xs font-semibold px-3 py-1">
-            {project.project_category || project.project_type}
-            {project.roof_type ? ` • ${project.roof_type}` : ""}
+            {publicCategoryLabel(project) ?? ""}
+            {project.roof_type ? ` • ${publicRoofTypeLabel(project)}` : ""}
           </span>
         )}
         <h3 className="text-lg font-bold text-foreground line-clamp-2">{project.name}</h3>
@@ -643,12 +659,10 @@ function ProjectDetail({
                   {galleryPhotos.length} photos
                 </span>
                 <span>Completed {formatMonth(project.created_at)}</span>
-                {(project.project_category ||
-                  project.project_type ||
-                  project.roof_type) && (
+                {(publicCategoryLabel(project) || project.roof_type) && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#b8893d]/10 text-[#a17832] text-[11px] sm:text-xs font-semibold">
-                    {project.project_category || project.project_type}
-                    {project.roof_type ? ` • ${project.roof_type}` : ""}
+                    {publicCategoryLabel(project) ?? ""}
+                    {project.roof_type ? ` • ${publicRoofTypeLabel(project)}` : ""}
                   </span>
                 )}
               </div>
@@ -888,13 +902,16 @@ function ProjectDetail({
               />
             ) : null;
           })()}
-          {galleryPhotos[lightboxIdx].caption && (
-            <div className="absolute bottom-3 sm:bottom-6 left-0 right-0 text-center px-4 sm:px-6">
-              <p className="text-white/90 text-xs sm:text-sm bg-black/50 rounded-md inline-block px-3 py-1.5 max-w-full">
-                {galleryPhotos[lightboxIdx].caption}
-              </p>
-            </div>
-          )}
+          {(() => {
+            const caption = sanitizePhotoCaption(galleryPhotos[lightboxIdx].caption);
+            return caption ? (
+              <div className="absolute bottom-3 sm:bottom-6 left-0 right-0 text-center px-4 sm:px-6">
+                <p className="text-white/90 text-xs sm:text-sm bg-black/50 rounded-md inline-block px-3 py-1.5 max-w-full">
+                  {caption}
+                </p>
+              </div>
+            ) : null;
+          })()}
         </div>
       )}
     </>

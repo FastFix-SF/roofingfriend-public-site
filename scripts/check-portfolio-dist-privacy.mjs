@@ -38,6 +38,11 @@ function stripAllowlisted(text) {
 const scrubbed = stripAllowlisted(blob);
 const leaks = [];
 
+const signWithToken = /\/object\/sign\/[^"'\s]*\?[^"'\s]*token=/i;
+if (signWithToken.test(blob)) {
+  leaks.push("dist-sign-token");
+}
+
 const streetHits =
   scrubbed.match(
     /\b\d{1,6}\s+[\w'.-]{2,50}\s+(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane|Ter|Terrace|Pl|Place|Cir|Circle)\b/gi
@@ -71,7 +76,11 @@ for (const token of blocklist) {
 
 const snapshotPath = "src/data/portfolio-snapshot.json";
 if (existsSync(snapshotPath)) {
-  const data = JSON.parse(readFileSync(snapshotPath, "utf8"));
+  const snapshotRaw = readFileSync(snapshotPath, "utf8");
+  if (signWithToken.test(snapshotRaw)) {
+    leaks.push("snapshot-sign-token");
+  }
+  const data = JSON.parse(snapshotRaw);
   for (const p of data.projects ?? []) {
     if (p.description) leaks.push(`snapshot-description:${p.id}`);
     if (p.address) leaks.push(`snapshot-address:${p.id}`);

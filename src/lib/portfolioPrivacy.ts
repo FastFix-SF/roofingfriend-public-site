@@ -1,6 +1,8 @@
 import type { PortfolioPhoto, PortfolioProject } from "@/lib/portfolioTypes";
 import * as core from "@/lib/portfolioPrivacyCore.mjs";
 
+export const sanitizePublicRoofType = core.sanitizePublicRoofType;
+
 export const parseCityFromAddressString = core.parseCityFromAddressString;
 export const inferCity = (project: PortfolioProject) => core.inferCityFromProject(project);
 export const looksLikeStreetAddressTitle = core.looksLikeStreetAddressTitle;
@@ -38,8 +40,8 @@ export function portfolioPhotoAltText(
   photo: PortfolioPhoto
 ): string {
   const label = core.resolvePublicProjectNameFromProject(project);
-  const roof = project.roof_type?.trim();
-  const subject = roof ? `${roof} roofing` : "Roofing work";
+  const roof = core.sanitizePublicRoofType(project.roof_type);
+  const subject = roof !== "Roofing" ? `${roof} roofing` : "Roofing work";
 
   if (photo.photo_tag === "before") {
     return `Existing roof before roofing work — ${label}`;

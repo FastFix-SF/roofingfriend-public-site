@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import {
-  resolvePublicProjectNameFromProject,
+  sanitizeSnapshotProject,
   stripPhotoStorageUrls,
   photoRowHasDisplayableUrl,
 } from "../src/lib/portfolioPrivacyCore.mjs";
@@ -13,12 +13,10 @@ import {
 const path = "src/data/portfolio-snapshot.json";
 const data = JSON.parse(readFileSync(path, "utf8"));
 
-for (const p of data.projects ?? []) {
-  p.name = resolvePublicProjectNameFromProject(p);
-  p.address = null;
-  p.description = null;
-  delete p.image_url;
-  delete p.thumbnail_url;
+for (let i = 0; i < (data.projects ?? []).length; i++) {
+  data.projects[i] = sanitizeSnapshotProject(data.projects[i]);
+  delete data.projects[i].image_url;
+  delete data.projects[i].thumbnail_url;
 }
 
 const nextPhotos = {};
