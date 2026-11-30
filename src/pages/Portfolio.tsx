@@ -24,7 +24,7 @@ import {
 import { photoMapsUrlsEqual, portfolioPhotoAltText, sanitizeProjectDescription } from "@/lib/portfolioPrivacy";
 import {
   portfolioListsEqual,
-  shouldClearPortfolioLoading,
+  shouldEndPortfolioLoading,
 } from "@/lib/portfolioLoad";
 import {
   nextAppliedSuccessGeneration,
@@ -102,10 +102,14 @@ const Portfolio = () => {
   const [selected, setSelected] = useState<ProjectRow | null>(null);
   const fetchGeneration = useRef(0);
   const lastAppliedSuccessGeneration = useRef(0);
+  const loadingOwnerGeneration = useRef(0);
 
   const loadPortfolio = useCallback(async (opts?: { silent?: boolean }) => {
     const generation = ++fetchGeneration.current;
-    if (!opts?.silent) setLoading(true);
+    if (!opts?.silent) {
+      loadingOwnerGeneration.current = generation;
+      setLoading(true);
+    }
     try {
       const { data, error: invErr } = await supabase.functions.invoke("get-portfolio", {
         body: { tenantId: ROOFINGFRIEND_TENANT_ID },
@@ -158,7 +162,13 @@ const Portfolio = () => {
       setProjects(fallback.projects);
       setFeatured(fallback.featured);
     } finally {
-      if (shouldClearPortfolioLoading(generation, fetchGeneration.current)) {
+      if (
+        shouldEndPortfolioLoading(
+          generation,
+          loadingOwnerGeneration.current,
+          fetchGeneration.current
+        )
+      ) {
         setLoading(false);
       }
     }
@@ -523,12 +533,17 @@ function PortfolioCard({
         )}
       </div>
       <div className="flex-1 flex flex-col p-5 space-y-2">
-        {(publicCategoryLabel(project) || project.roof_type) && (
-          <span className="self-start inline-flex items-center rounded-full bg-[#b8893d]/10 text-[#a17832] text-xs font-semibold px-3 py-1">
-            {publicCategoryLabel(project) ?? ""}
-            {project.roof_type ? ` • ${publicRoofTypeLabel(project)}` : ""}
-          </span>
-        )}
+        {(() => {
+          const cat = publicCategoryLabel(project);
+          const roof = project.roof_type ? publicRoofTypeLabel(project) : null;
+          const badge = [cat, roof].filter(Boolean).join(" • ");
+          if (!badge) return null;
+          return (
+            <span className="self-start inline-flex items-center rounded-full bg-[#b8893d]/10 text-[#a17832] text-xs font-semibold px-3 py-1">
+              {badge}
+            </span>
+          );
+        })()}
         <h3 className="text-lg font-bold text-foreground line-clamp-2">{project.name}</h3>
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Eye className="w-4 h-4 shrink-0" />
@@ -668,12 +683,17 @@ function ProjectDetail({
                   {galleryPhotos.length} photos
                 </span>
                 <span>Completed {formatMonth(project.created_at)}</span>
-                {(publicCategoryLabel(project) || project.roof_type) && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#b8893d]/10 text-[#a17832] text-[11px] sm:text-xs font-semibold">
-                    {publicCategoryLabel(project) ?? ""}
-                    {project.roof_type ? ` • ${publicRoofTypeLabel(project)}` : ""}
-                  </span>
-                )}
+                {(() => {
+                  const cat = publicCategoryLabel(project);
+                  const roof = project.roof_type ? publicRoofTypeLabel(project) : null;
+                  const badge = [cat, roof].filter(Boolean).join(" • ");
+                  if (!badge) return null;
+                  return (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#b8893d]/10 text-[#a17832] text-[11px] sm:text-xs font-semibold">
+                      {badge}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
 

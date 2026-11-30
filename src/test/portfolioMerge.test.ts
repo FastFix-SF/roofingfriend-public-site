@@ -82,6 +82,33 @@ describe("portfolioMerge", () => {
     expect(merged[0].address).toBeNull();
   });
 
+  it("keeps allowlisted API title when description is present and strips CRM fields", () => {
+    const merged = mergePortfolioProjects(
+      [],
+      [
+        {
+          id: "api-1",
+          name: "Shingles, San Jose",
+          address: null,
+          description: "Spartan Prayer Room project",
+          project_type: null,
+          project_category: null,
+          roof_type: "Shingles",
+          is_public: true,
+          is_featured: false,
+          created_at: "2026-01-01T00:00:00Z",
+          full_story: "secret",
+          work_summary: "secret",
+          seo_alt_text: "secret",
+          story_caption: "secret",
+        } as PortfolioProject & Record<string, unknown>,
+      ]
+    );
+    expect(merged[0].name).toBe("Shingles, San Jose");
+    expect(merged[0].description).toBeNull();
+    expect((merged[0] as Record<string, unknown>).full_story).toBeUndefined();
+  });
+
   it("sanitizes snapshot street titles at merge time", () => {
     const merged = mergePortfolioProjects(
       [

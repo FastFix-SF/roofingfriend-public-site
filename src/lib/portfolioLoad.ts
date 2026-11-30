@@ -9,6 +9,18 @@ export function shouldClearPortfolioLoading(
   return requestGeneration === currentGeneration;
 }
 
+/** End the grid skeleton only for the non-silent fetch that owns loading. */
+export function shouldEndPortfolioLoading(
+  requestGeneration: number,
+  loadingOwnerGeneration: number,
+  currentGeneration: number
+): boolean {
+  return (
+    requestGeneration === loadingOwnerGeneration &&
+    shouldClearPortfolioLoading(requestGeneration, currentGeneration)
+  );
+}
+
 export type PortfolioViewLists = {
   projects: PortfolioProject[];
   featured: PortfolioProject[];

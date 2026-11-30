@@ -3,6 +3,7 @@ import {
   portfolioListsEqual,
   portfolioProjectRowEqual,
   shouldClearPortfolioLoading,
+  shouldEndPortfolioLoading,
 } from "@/lib/portfolioLoad";
 import {
   nextAppliedSuccessGeneration,
@@ -25,6 +26,13 @@ describe("portfolioLoad", () => {
     const silentGen = 2;
     expect(shouldClearPortfolioLoading(firstGen, silentGen)).toBe(false);
     expect(shouldClearPortfolioLoading(silentGen, silentGen)).toBe(true);
+  });
+
+  it("does not end loading when a failed silent refetch finishes during first load", () => {
+    const owner = 1;
+    const silentFail = 2;
+    expect(shouldEndPortfolioLoading(silentFail, owner, silentFail)).toBe(false);
+    expect(shouldEndPortfolioLoading(owner, owner, owner)).toBe(true);
   });
 
   it("compares roof_type, category, and type in portfolio list equality", () => {

@@ -361,7 +361,7 @@ export function isPlausibleCityName(city) {
 }
 
 export function titleCaseCity(city) {
-  return matchAllowlistedCityInText(city) ?? city.trim();
+  return matchAllowlistedCityInText(city);
 }
 
 export function parseCityFromAddressString(address) {
@@ -376,9 +376,7 @@ export function extractAddressPartFromName(name) {
 }
 
 export function inferCityFromProject(project) {
-  const fromAddress = matchAllowlistedCityInText(project.address);
-  if (fromAddress) return fromAddress;
-  return matchAllowlistedCityInText(project.description);
+  return matchAllowlistedCityInText(project.address);
 }
 
 export function formatMarketingNameFromProject(project) {
@@ -393,15 +391,22 @@ export function formatMarketingNameFromProject(project) {
 export function resolvePublicProjectNameFromProject(project) {
   const raw = project.name?.trim() ?? "";
   if (KNOWN_SAFE_TITLES.has(raw)) return raw;
-  const marketing = formatMarketingNameFromProject(project);
-  if (
-    !project.address?.trim() &&
-    !project.description?.trim() &&
-    isAllowlistedPublicTitle(raw)
-  ) {
+
+  const roof = sanitizePublicRoofType(project.roof_type);
+  const cityFromAddress = matchAllowlistedCityInText(project.address);
+
+  if (cityFromAddress) {
+    if (isDegenerateMarketingPair(roof, cityFromAddress)) {
+      return `${roof}, ${DEFAULT_PUBLIC_CITY_LABEL}`;
+    }
+    return `${roof}, ${cityFromAddress}`;
+  }
+
+  if (isAllowlistedPublicTitle(raw)) {
     return raw;
   }
-  return marketing;
+
+  return formatMarketingNameFromProject(project);
 }
 
 export function containsSensitiveMarketingText(text) {
@@ -433,8 +438,18 @@ export function sanitizeMarketingCaption(_caption) {
 export function sanitizeSnapshotProject(project) {
   const roof_type = sanitizePublicRoofType(project.roof_type);
   const name = resolvePublicProjectNameFromProject({ ...project, roof_type });
+  const {
+    full_story: _fullStory,
+    work_summary: _workSummary,
+    seo_alt_text: _seoAlt,
+    story_caption: _storyCaption,
+    short_description: _shortDescription,
+    description: _description,
+    address: _address,
+    ...rest
+  } = project;
   return {
-    ...project,
+    ...rest,
     roof_type,
     name,
     address: null,

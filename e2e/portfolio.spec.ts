@@ -28,8 +28,33 @@ const MOCK_BODY = {
       is_featured: true,
       created_at: "2026-01-15T12:00:00Z",
     },
+    {
+      id: "mock-project-2",
+      name: "Shingles, San Jose",
+      address: null,
+      description: "Spartan Prayer Room project",
+      project_type: "residential",
+      project_category: null,
+      roof_type: "Shingles",
+      is_public: true,
+      is_featured: false,
+      created_at: "2026-01-10T12:00:00Z",
+    },
   ],
   photos: {
+    "mock-project-2": [
+      {
+        id: "mock-photo-2",
+        project_id: "mock-project-2",
+        photo_url: SIGNED,
+        thumbnail_url: SIGNED_THUMB,
+        caption: null,
+        photo_tag: "after",
+        is_highlighted_before: false,
+        is_highlighted_after: true,
+        uploaded_at: "2026-01-10T12:00:00Z",
+      },
+    ],
     "mock-project-1": [
       {
         id: "mock-photo-before",
@@ -84,6 +109,8 @@ test.describe("Portfolio page", () => {
     await expect(page.getByRole("heading", { name: "Flat Roof, Berkeley" })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole("heading", { name: "Shingles, San Jose" })).toBeVisible();
+    await expect(page.getByText(/Spartan Prayer Room/i)).toHaveCount(0);
     await expect(page.getByText(/1711 Tenth/i)).toHaveCount(0);
     await expect(page.getByText(/Brian Dougherty/i)).toHaveCount(0);
     await expect(page.getByText(/Gilmartin/i)).toHaveCount(0);

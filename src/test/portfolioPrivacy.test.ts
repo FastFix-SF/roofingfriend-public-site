@@ -36,8 +36,47 @@ function baseProject(overrides: Partial<PortfolioProject> = {}): PortfolioProjec
 }
 
 describe("portfolioPrivacy", () => {
-  it("title-cases parsed cities", () => {
+  it("title-cases allowlisted cities only", () => {
     expect(titleCaseCity("pleasanton")).toBe("Pleasanton");
+    expect(titleCaseCity("not a real place")).toBeNull();
+  });
+
+  it("keeps allowlisted API titles when notes exist but address has no city", () => {
+    const base = {
+      roof_type: "Shingles",
+      project_type: "residential",
+      project_category: "Residential",
+      is_public: true,
+      is_featured: false,
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    expect(
+      resolvePublicProjectNameFromProject({
+        id: "a",
+        name: "Shingles, San Jose",
+        address: null,
+        description: "Spartan Prayer Room project",
+        ...base,
+      })
+    ).toBe("Shingles, San Jose");
+    expect(
+      resolvePublicProjectNameFromProject({
+        id: "b",
+        name: "Shingles, San Jose",
+        address: "299 Paseo de San Carlos • San Jose, CA 95112",
+        description: "Spartan Prayer Room project",
+        ...base,
+      })
+    ).toBe("Shingles, San Jose");
+    expect(
+      resolvePublicProjectNameFromProject({
+        id: "c",
+        name: "Brian Dougherty - Berkeley",
+        address: null,
+        description: "Spartan Prayer Room project",
+        ...base,
+      })
+    ).toBe("Shingles, Bay Area");
   });
 
   it("parses city after the last street suffix before CA ZIP variants", () => {
