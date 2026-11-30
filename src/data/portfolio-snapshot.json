@@ -38,7 +38,7 @@
     },
     {
       "id": "a52e514b-4ad9-4199-8f86-bf0f21635c8a",
-      "name": "Roofing, Oakland",
+      "name": "Roofing, Usa",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -50,7 +50,7 @@
     },
     {
       "id": "1fd0660d-9318-4093-998a-2cdc3becc720",
-      "name": "Roofing, Hayward",
+      "name": "Roofing, Usa",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -74,7 +74,7 @@
     },
     {
       "id": "9920ea77-23fa-4027-b1c0-1778e8cde4db",
-      "name": "Flat Roof, San Francisco",
+      "name": "Flat Roof, Usa",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -86,7 +86,7 @@
     },
     {
       "id": "e6f77ce2-58f2-4d8e-a227-d2a594b4032d",
-      "name": "Standing Seam, San Francisco",
+      "name": "Standing Seam, Usa",
       "address": null,
       "description": null,
       "project_type": "commercial",
@@ -110,7 +110,7 @@
     },
     {
       "id": "9cb6b08b-7e76-4721-933a-b2eb9ba8f57c",
-      "name": "Valley View Elementary - Transitional Kindergarten Bldg 2",
+      "name": "Roofing, Pleasanton",
       "address": null,
       "description": null,
       "project_type": "commercial",
@@ -134,7 +134,7 @@
     },
     {
       "id": "e75b2283-0016-4b98-8520-e9a14e9412c0",
-      "name": "Roofing, San Francisco",
+      "name": "Roofing, Usa",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -146,7 +146,7 @@
     },
     {
       "id": "8f46b9b0-e4d3-49cf-952b-33708d4bb901",
-      "name": "Roofing, Portola Valley",
+      "name": "Roofing, Usa",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -242,7 +242,7 @@
     },
     {
       "id": "38c37eb8-8fd2-4b4a-a49b-beb7106769fc",
-      "name": "Metal Panels, Bay Area",
+      "name": "Metal Panels, Belmont",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -254,7 +254,7 @@
     },
     {
       "id": "b7e1aa53-a8c3-4a53-934b-74cad653fcc6",
-      "name": "Shingles, Bay Area",
+      "name": "Shingles, San Jose",
       "address": null,
       "description": null,
       "project_type": "residential",
@@ -290,7 +290,7 @@
     },
     {
       "id": "095ee68d-6251-435c-b7a6-4fb05e2ead70",
-      "name": "Metal Panels, pleasanton",
+      "name": "Metal Panels, Pleasanton",
       "address": null,
       "description": null,
       "project_type": "residential",

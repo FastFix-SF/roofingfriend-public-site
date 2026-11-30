@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * On-demand snapshot of portfolio metadata from get-portfolio.
- * Strips signed/public image URLs from the written JSON so the file cannot
- * reintroduce brittle storage links; Portfolio.tsx loads photos from the API.
+ * On-demand snapshot of portfolio metadata from get-portfolio (names/cities only).
+ * sanitize-snapshot-privacy.mjs strips all storage URLs (public and signed) so
+ * committed JSON never holds tokens — live photos always come from the API.
  *
  * Re-run with: npm run snapshot:portfolio
  */

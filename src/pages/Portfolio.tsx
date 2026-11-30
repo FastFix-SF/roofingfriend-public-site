@@ -23,6 +23,10 @@ import {
 } from "@/lib/portfolioMerge";
 import { photoMapsUrlsEqual, portfolioPhotoAltText, sanitizeProjectDescription } from "@/lib/portfolioPrivacy";
 import {
+  portfolioListsEqual,
+  shouldClearPortfolioLoading,
+} from "@/lib/portfolioLoad";
+import {
   ArrowLeft,
   ArrowRight,
   ChevronsLeftRight,
@@ -108,8 +112,17 @@ const Portfolio = () => {
       setPhotoMap((prev) =>
         photoMapsUrlsEqual(prev, view.photoMap) ? prev : view.photoMap
       );
-      setProjects(view.projects);
-      setFeatured(view.featured);
+      if (opts?.silent) {
+        setProjects((prev) =>
+          portfolioListsEqual(prev, view.projects) ? prev : view.projects
+        );
+        setFeatured((prev) =>
+          portfolioListsEqual(prev, view.featured) ? prev : view.featured
+        );
+      } else {
+        setProjects(view.projects);
+        setFeatured(view.featured);
+      }
       setError(null);
     } catch (e) {
       if (generation !== fetchGeneration.current) return;
@@ -120,7 +133,9 @@ const Portfolio = () => {
       setProjects(fallback.projects);
       setFeatured(fallback.featured);
     } finally {
-      if (!opts?.silent && generation === fetchGeneration.current) setLoading(false);
+      if (shouldClearPortfolioLoading(generation, fetchGeneration.current)) {
+        setLoading(false);
+      }
     }
   }, []);
 

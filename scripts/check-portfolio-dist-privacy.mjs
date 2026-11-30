@@ -40,7 +40,7 @@ const leaks = [];
 
 const streetHits =
   scrubbed.match(
-    /\b\d{1,6}\s+[\w'.-]{2,50}\s+(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane)\b/gi
+    /\b\d{1,6}\s+[\w'.-]{2,50}\s+(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane|Ter|Terrace|Pl|Place|Cir|Circle)\b/gi
   ) ?? [];
 for (const hit of streetHits) {
   leaks.push(`dist-street:${hit}`);
@@ -52,7 +52,7 @@ if (/(?:\b\d{3}[-.\s)]?\d{3}[-.\s]?\d{4}\b|\(\d{3}\)\s*\d{3})/.test(scrubbed)) {
 if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(scrubbed)) {
   leaks.push("dist-email");
 }
-if (/Budget\s*:\s*\$|(?:^|[^a-zA-Z])\$\s*[\d,]{4,}/.test(scrubbed)) {
+if (/Budget\s*:\s*\$|(?:^|[^a-zA-Z$])\$\s*[\d,]+/.test(scrubbed)) {
   leaks.push("dist-money");
 }
 

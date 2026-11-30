@@ -98,11 +98,40 @@ export function looksLikePersonDashAddress(name) {
   return personLike && cityLike;
 }
 
+export function looksLikePersonCommaCity(name) {
+  const m = name.trim().match(/^([A-Za-z][\w\s.'-]+)\s*,\s*([A-Za-z][A-Za-z\s.-]+)$/);
+  if (!m) return false;
+  const left = m[1].trim();
+  const right = titleCaseCity(m[2].trim());
+  if (!isPlausibleCityName(right)) return false;
+  const roofLike = left.split(/\s+/).every((w) => PERSON_NAME_SKIP.has(w));
+  if (roofLike) return false;
+  return containsLikelyPersonName(left);
+}
+
+export function isValidMarketingProjectTitle(name) {
+  const parts = name.split(/,\s*/);
+  if (parts.length !== 2) return false;
+  const roof = parts[0].trim();
+  const city = titleCaseCity(parts[1].trim());
+  if (!isPlausibleCityName(city)) return false;
+  if (containsLikelyPersonName(roof)) return false;
+  if (looksLikeStreetAddressTitle(roof) || containsStreetAddress(roof)) return false;
+  return true;
+}
+
+export function isKnownSafeInstitutionalTitle(name) {
+  const t = name.trim();
+  if (/^VA\s+/i.test(t)) return true;
+  return false;
+}
+
 export function shouldReplaceDisplayName(name) {
   if (!name?.trim()) return true;
   return (
     looksLikeStreetAddressTitle(name) ||
     looksLikePersonDashAddress(name) ||
+    looksLikePersonCommaCity(name) ||
     containsStreetAddress(name)
   );
 }
@@ -117,45 +146,72 @@ export function isPlausibleCityName(city) {
   return true;
 }
 
+const STREET_SUFFIX_TOKEN =
+  /\b(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane|Ter|Terrace|Pl|Place|Cir|Circle)\b/gi;
+
+export function titleCaseCity(city) {
+  return city
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+export function extractCityAfterLastStreetSuffix(text) {
+  const matches = [...text.matchAll(STREET_SUFFIX_TOKEN)];
+  if (!matches.length) return null;
+  const last = matches[matches.length - 1];
+  let after = text.slice(last.index + last[0].length).trim().replace(/^,\s*/, "").trim();
+  if (after && isPlausibleCityName(after)) return titleCaseCity(after);
+  return null;
+}
+
 export function parseCityFromAddressString(address) {
   if (!address?.trim()) return null;
-  const s = address.trim();
+  let s = address.trim().replace(/,\s*US\s*$/i, "");
 
   const bullet = s.match(/•\s*([^,•]+)/);
   if (bullet) {
     const part = bullet[1].trim();
-    const cityOnly = part.match(/^([A-Za-z][A-Za-z\s.-]+?)(?:\s+California|\s+CA|\s+\d{5})?$/i);
+    const cityOnly = part.match(/^([A-Za-z][A-Za-z\s.-]+?)(?:\s+California|\s+CA|\s*,?\s*\d{5})?$/i);
     if (cityOnly) {
-      const city = cityOnly[1].trim();
+      const city = titleCaseCity(cityOnly[1].trim());
       if (isPlausibleCityName(city)) return city;
     }
   }
 
-  const beforeState = s.match(/,\s*([A-Za-z][A-Za-z\s.-]{1,40}?)\s*,\s*(?:CA|California)\b/i);
-  if (beforeState) {
-    const city = beforeState[1].trim();
-    if (isPlausibleCityName(city)) return city;
+  const withZip = s.match(/^(.*?),?\s*(?:CA|California)\s*,?\s*(\d{5})\s*$/i);
+  if (withZip) {
+    const beforeState = withZip[1].trim();
+    const fromStreet = extractCityAfterLastStreetSuffix(beforeState);
+    if (fromStreet) return fromStreet;
+    const commaCity = beforeState.match(/,\s*([A-Za-z][A-Za-z\s.-]{2,40})\s*$/);
+    if (commaCity) {
+      const city = titleCaseCity(commaCity[1].trim());
+      if (isPlausibleCityName(city)) return city;
+    }
   }
 
-  const streetCityZip = s.match(
-    /(?:^|[\s,•])\s*([A-Za-z][A-Za-z\s.-]{2,40}),\s*(?:CA|California)\s*\d{5}/i
-  );
-  if (streetCityZip) {
-    const city = streetCityZip[1].trim();
-    if (isPlausibleCityName(city)) return city;
+  const stateOnly = s.match(/^(.*?),\s*(?:CA|California)\s*$/i);
+  if (stateOnly) {
+    const fromStreet = extractCityAfterLastStreetSuffix(stateOnly[1].trim());
+    if (fromStreet) return fromStreet;
   }
 
   const simpleComma = s.match(/,\s*([A-Za-z][A-Za-z\s.-]{2,40})\s*$/);
   if (simpleComma) {
-    const city = simpleComma[1].trim();
+    const city = titleCaseCity(simpleComma[1].trim());
     if (isPlausibleCityName(city) && !/^\d/.test(city)) return city;
   }
 
   const spacedDash = s.match(/\s+-\s+([A-Za-z][A-Za-z\s.-]{2,40})\s*$/);
   if (spacedDash) {
-    const city = spacedDash[1].trim();
+    const city = titleCaseCity(spacedDash[1].trim());
     if (isPlausibleCityName(city)) return city;
   }
+
+  const inline = extractCityAfterLastStreetSuffix(s);
+  if (inline) return inline;
 
   return null;
 }
@@ -192,21 +248,17 @@ export function formatMarketingNameFromProject(project) {
 
 export function resolvePublicProjectNameFromProject(project) {
   const raw = project.name?.trim() ?? "";
-  if (raw && !shouldReplaceDisplayName(raw)) return raw;
-  return formatMarketingNameFromProject(project);
-}
-
-export function isMarketingStyleTitle(text) {
-  if (!text?.trim()) return false;
-  const t = text.trim();
-  if (/^[A-Za-z][\w\s/&().-]+,\s*[A-Za-z][A-Za-z\s.-]+$/.test(t)) return true;
-  return false;
+  const marketing = formatMarketingNameFromProject(project);
+  if (!raw) return marketing;
+  if (isKnownSafeInstitutionalTitle(raw)) return raw;
+  if (looksLikePersonCommaCity(raw) || shouldReplaceDisplayName(raw)) return marketing;
+  if (isValidMarketingProjectTitle(raw)) return raw;
+  return marketing;
 }
 
 export function containsSensitiveMarketingText(text) {
   if (!text?.trim()) return false;
   const t = text.trim();
-  if (isMarketingStyleTitle(t)) return false;
   if (/^\d+\s/.test(t)) return true;
   if (containsStreetAddress(t)) return true;
   if (PHONE_PATTERN.test(t)) return true;
@@ -221,16 +273,13 @@ export function containsSensitiveMarketingText(text) {
   return false;
 }
 
-export function sanitizeMarketingDescription(description) {
-  if (!description?.trim()) return null;
-  if (containsSensitiveMarketingText(description)) return null;
-  return description.trim();
+/** Portfolio cards never show CRM snapshot/API notes on the public site. */
+export function sanitizeMarketingDescription(_description) {
+  return null;
 }
 
-export function sanitizeMarketingCaption(caption) {
-  if (!caption?.trim()) return null;
-  if (containsSensitiveMarketingText(caption)) return null;
-  return caption.trim();
+export function sanitizeMarketingCaption(_caption) {
+  return null;
 }
 
 export function sanitizeSnapshotProject(project) {
@@ -248,19 +297,27 @@ export function isUnsafePublicStorageUrl(url) {
   return url.includes("/object/public/") || url.includes("/render/image/public/");
 }
 
+/** Strip any storage URL from committed snapshot rows (incl. signed tokens). */
+export function isNonPortableStorageUrl(url) {
+  if (!url) return false;
+  return (
+    isUnsafePublicStorageUrl(url) ||
+    url.includes("/object/sign/") ||
+    url.includes("/render/image/sign/")
+  );
+}
+
 export function stripPhotoStorageUrls(row) {
-  const photo_url = isUnsafePublicStorageUrl(row.photo_url) ? "" : row.photo_url ?? "";
+  const photo_url = isNonPortableStorageUrl(row.photo_url) ? "" : row.photo_url ?? "";
   const thumbnail_url =
-    row.thumbnail_url && isUnsafePublicStorageUrl(row.thumbnail_url)
-      ? null
-      : row.thumbnail_url;
+    row.thumbnail_url && isNonPortableStorageUrl(row.thumbnail_url) ? null : row.thumbnail_url;
   return { ...row, photo_url, thumbnail_url, caption: null };
 }
 
 export function photoRowHasDisplayableUrl(row) {
-  const full = row.photo_url && !isUnsafePublicStorageUrl(row.photo_url) ? row.photo_url : "";
+  const full = row.photo_url && !isNonPortableStorageUrl(row.photo_url) ? row.photo_url : "";
   const thumb =
-    row.thumbnail_url && !isUnsafePublicStorageUrl(row.thumbnail_url) ? row.thumbnail_url : null;
+    row.thumbnail_url && !isNonPortableStorageUrl(row.thumbnail_url) ? row.thumbnail_url : null;
   return Boolean(full || thumb);
 }
 

@@ -5,6 +5,7 @@ export const parseCityFromAddressString = core.parseCityFromAddressString;
 export const inferCity = (project: PortfolioProject) => core.inferCityFromProject(project);
 export const looksLikeStreetAddressTitle = core.looksLikeStreetAddressTitle;
 export const looksLikePersonDashAddress = core.looksLikePersonDashAddress;
+export const looksLikePersonCommaCity = core.looksLikePersonCommaCity;
 export const containsStreetAddress = core.containsStreetAddress;
 export const containsSensitiveMarketingText = core.containsSensitiveMarketingText;
 export const formatMarketingName = (project: PortfolioProject) =>
@@ -13,43 +14,29 @@ export const resolvePublicProjectName = (project: PortfolioProject) =>
   core.resolvePublicProjectNameFromProject(project);
 
 export function sanitizeProjectDescription(
-  description: string | null | undefined
+  _description: string | null | undefined
 ): string | null {
-  return core.sanitizeMarketingDescription(description);
+  return null;
 }
 
-export function sanitizePhotoCaption(caption: string | null | undefined): string | null {
-  return core.sanitizeMarketingCaption(caption);
+export function sanitizePhotoCaption(_caption: string | null | undefined): string | null {
+  return null;
 }
 
 export function sanitizeProjectForPublicDisplay(
   project: PortfolioProject
 ): PortfolioProject {
-  return {
-    ...core.sanitizeSnapshotProject(project),
-    description: core.sanitizeMarketingDescription(project.description),
-  };
+  return core.sanitizeSnapshotProject(project);
 }
 
 export function sanitizePhotoForPrivacy(photo: PortfolioPhoto): PortfolioPhoto {
-  return {
-    ...photo,
-    caption: core.sanitizeMarketingCaption(photo.caption),
-  };
+  return { ...photo, caption: null };
 }
 
 export function portfolioPhotoAltText(
   project: PortfolioProject,
   photo: PortfolioPhoto
 ): string {
-  const caption = core.sanitizeMarketingCaption(photo.caption);
-  if (
-    caption &&
-    !/^(before|after|photo|image)(?:[\s_-]*\d+)?[.!]?$/i.test(caption)
-  ) {
-    return caption;
-  }
-
   const label = core.resolvePublicProjectNameFromProject(project);
   const roof = project.roof_type?.trim();
   const subject = roof ? `${roof} roofing` : "Roofing work";
