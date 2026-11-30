@@ -29,6 +29,7 @@ import {
 import {
   nextAppliedSuccessGeneration,
   shouldApplyPortfolioSuccess,
+  shouldSurfacePortfolioLoadFailure,
 } from "@/lib/portfolioLoadCoordinator";
 import { publicCategoryLabel, publicRoofTypeLabel } from "@/lib/portfolioDisplay";
 import { sanitizePhotoCaption } from "@/lib/portfolioPrivacy";
@@ -142,7 +143,15 @@ const Portfolio = () => {
       setError(null);
     } catch (e) {
       if (opts?.silent) return;
-      if (generation !== fetchGeneration.current) return;
+      if (
+        !shouldSurfacePortfolioLoadFailure(
+          generation,
+          fetchGeneration.current,
+          lastAppliedSuccessGeneration.current
+        )
+      ) {
+        return;
+      }
       const fallback = buildPortfolioViewOnApiFailure();
       setError((e as Error)?.message ?? "Failed to load portfolio");
       setPhotoMap(fallback.photoMap);

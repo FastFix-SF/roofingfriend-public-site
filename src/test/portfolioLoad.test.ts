@@ -7,6 +7,7 @@ import {
 import {
   nextAppliedSuccessGeneration,
   shouldApplyPortfolioSuccess,
+  shouldSurfacePortfolioLoadFailure,
 } from "@/lib/portfolioLoadCoordinator";
 import type { PortfolioProject } from "@/lib/portfolioTypes";
 
@@ -57,5 +58,14 @@ describe("portfolioLoad", () => {
     lastApplied = nextAppliedSuccessGeneration(2, lastApplied);
     expect(lastApplied).toBe(2);
     expect(shouldApplyPortfolioSuccess(1, lastApplied)).toBe(false);
+  });
+
+  it("surfaces first-load failure after a silent fetch failed without applying", () => {
+    const firstGen = 1;
+    const silentGen = 2;
+    const lastApplied = 0;
+    expect(shouldSurfacePortfolioLoadFailure(silentGen, silentGen, lastApplied)).toBe(true);
+    expect(shouldSurfacePortfolioLoadFailure(firstGen, silentGen, lastApplied)).toBe(true);
+    expect(shouldSurfacePortfolioLoadFailure(firstGen, silentGen, silentGen)).toBe(false);
   });
 });

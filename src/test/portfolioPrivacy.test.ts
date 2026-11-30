@@ -203,6 +203,23 @@ describe("portfolioPrivacy", () => {
     expect(alt).toMatch(/Roofing project/i);
   });
 
+  it("picks bullet-segment and rightmost city over street false positives", () => {
+    expect(
+      parseCityFromAddressString("299 Paseo de San Carlos • San Jose, CA 95112")
+    ).toBe("San Jose");
+    expect(parseCityFromAddressString("123 Corte Madera Ave • Corte Madera, CA")).toBe(
+      "Corte Madera"
+    );
+    expect(
+      parseCityFromAddressString("500 Grand Ave, South San Francisco, CA 94080")
+    ).toBe("South San Francisco");
+    expect(parseCityFromAddressString("1 Main St, East Palo Alto, CA 94303")).toBe("East Palo Alto");
+    expect(parseCityFromAddressString("2 Oak Rd, Los Altos Hills, CA 94022")).toBe(
+      "Los Altos Hills"
+    );
+    expect(parseCityFromAddressString("300 Oak Avenue, Saint Helena, CA 94574")).toBe("St Helena");
+  });
+
   it("matches allowlisted cities in bullet addresses (round 5)", () => {
     expect(parseCityFromAddressString("1654 Clay Dr • Los Altos, CA 94024")).toBe("Los Altos");
     expect(parseCityFromAddressString("786 Malarin Ave • Santa Clara, California 95050")).toBe(

@@ -100,9 +100,11 @@ export const KNOWN_SAFE_TITLES = new Set([
   "VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing",
 ]);
 
-/** Canonical city labels — longest matches win (e.g. South San Francisco before San Francisco). */
+/** Canonical city labels — nested shorter names are dropped when inside a longer match. */
 export const ALLOWED_CITIES = [
   "South San Francisco",
+  "East Palo Alto",
+  "Los Altos Hills",
   "San Francisco",
   "Portola Valley",
   "Castro Valley",
@@ -163,25 +165,65 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function cityPattern(city) {
+function cityPatternSource(city) {
   if (city === "St Helena") {
-    return new RegExp("\\bSt\\.?\\s+Helena\\b", "i");
+    return "\\b(?:St\\.?|Saint)\\s+Helena\\b";
   }
   const parts = city.split(/\s+/).map(escapeRegExp);
-  return new RegExp(`\\b${parts.join("\\s+")}\\b`, "i");
+  return `\\b${parts.join("\\s+")}\\b`;
 }
 
-const CITY_PATTERNS = ALLOWED_CITIES_SORTED.map((city) => ({
-  city,
-  pattern: cityPattern(city),
-}));
+function cityPattern(city) {
+  return new RegExp(cityPatternSource(city), "i");
+}
+
+function findAllCityMatches(text) {
+  const matches = [];
+  for (const city of ALLOWED_CITIES_SORTED) {
+    const pattern = new RegExp(cityPatternSource(city), "gi");
+    let m;
+    while ((m = pattern.exec(text)) !== null) {
+      matches.push({ city, start: m.index, end: m.index + m[0].length });
+    }
+  }
+  return matches;
+}
+
+function isStrictlyInside(inner, outer) {
+  return (
+    outer.start <= inner.start &&
+    inner.end <= outer.end &&
+    outer.end - outer.start > inner.end - inner.start
+  );
+}
+
+function pruneContainedMatches(matches) {
+  return matches.filter(
+    (m, i) => !matches.some((other, j) => i !== j && isStrictlyInside(m, other))
+  );
+}
+
+function pickRightmostCityMatch(matches) {
+  if (!matches.length) return null;
+  const best = matches.reduce((a, b) => (b.end > a.end ? b : a));
+  return best.city;
+}
+
+function matchAllowlistedCityInSegment(segment) {
+  if (!segment?.trim()) return null;
+  const pruned = pruneContainedMatches(findAllCityMatches(segment));
+  return pickRightmostCityMatch(pruned);
+}
 
 export function matchAllowlistedCityInText(text) {
   if (!text?.trim()) return null;
-  for (const { city, pattern } of CITY_PATTERNS) {
-    if (pattern.test(text)) return city;
+  const bullet = text.lastIndexOf("•");
+  if (bullet >= 0) {
+    const afterBullet = text.slice(bullet + 1);
+    const fromBullet = matchAllowlistedCityInSegment(afterBullet);
+    if (fromBullet) return fromBullet;
   }
-  return null;
+  return matchAllowlistedCityInSegment(text);
 }
 
 export function sanitizePublicRoofType(roofType) {

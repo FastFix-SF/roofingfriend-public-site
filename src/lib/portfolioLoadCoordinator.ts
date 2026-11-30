@@ -15,3 +15,13 @@ export function nextAppliedSuccessGeneration(
 ): number {
   return Math.max(lastAppliedSuccessGeneration, generation);
 }
+
+/** Show a non-silent load error even when a later silent fetch started but never succeeded. */
+export function shouldSurfacePortfolioLoadFailure(
+  generation: number,
+  currentGeneration: number,
+  lastAppliedSuccessGeneration: number
+): boolean {
+  if (generation === currentGeneration) return true;
+  return lastAppliedSuccessGeneration < generation;
+}
