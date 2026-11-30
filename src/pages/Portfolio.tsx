@@ -8,44 +8,29 @@ import { supabase, ROOFINGFRIEND_TENANT_ID } from "@/integrations/supabase/clien
 import {
   snapshotProjects,
   snapshotPhotos,
-  snapshotProjectIds,
 } from "@/data/portfolioSnapshot";
+import {
+  mergePhotoMaps,
+  mergePortfolioProjects,
+  photoDisplaySrc,
+  photoHasDisplayableImage,
+  splitFeaturedAndRegular,
+  type PortfolioPhoto,
+  type PortfolioProject,
+} from "@/lib/portfolioMerge";
 import {
   ArrowLeft,
   ArrowRight,
   ChevronsLeftRight,
   Eye,
-  MapPin,
   Star,
   X,
 } from "lucide-react";
 import heroCommercialRoofing from "@/assets/hero-commercial-roofing.jpg";
 import heroCommercialRoofingWebp from "@/assets/hero-commercial-roofing.webp";
 
-type ProjectRow = {
-  id: string;
-  name: string;
-  address: string | null;
-  description: string | null;
-  project_type: string | null;
-  project_category: string | null;
-  roof_type: string | null;
-  is_public: boolean | null;
-  is_featured: boolean | null;
-  created_at: string;
-};
-
-type PhotoRow = {
-  id: string;
-  project_id: string;
-  photo_url: string;
-  thumbnail_url: string | null;
-  caption: string | null;
-  photo_tag: "before" | "after" | null;
-  is_highlighted_before: boolean | null;
-  is_highlighted_after: boolean | null;
-  uploaded_at: string;
-};
+type ProjectRow = PortfolioProject;
+type PhotoRow = PortfolioPhoto;
 
 type CategoryFilter = "all" | "residential" | "commercial";
 type RoofFilter =
@@ -75,11 +60,12 @@ const toSlug = (s?: string | null) =>
   s ? s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : "";
 
 function pickHeroPhoto(photos: PhotoRow[]): PhotoRow | null {
-  if (!photos.length) return null;
+  const visible = photos.filter(photoHasDisplayableImage);
+  if (!visible.length) return null;
   return (
-    photos.find((p) => p.is_highlighted_after && p.photo_tag === "after") ||
-    photos.find((p) => p.photo_tag === "after") ||
-    photos[0]
+    visible.find((p) => p.is_highlighted_after && p.photo_tag === "after") ||
+    visible.find((p) => p.photo_tag === "after") ||
+    visible[0]
   );
 }
 
@@ -108,25 +94,16 @@ function formatMonth(iso: string): string {
 
 const Portfolio = () => {
   const { openBooking } = useBooking();
-  // Seed synchronously from the frozen snapshot — these originals always render
-  // exactly as they are, even if the CRM is offline or returns different data.
-  const initialAll = snapshotProjects as ProjectRow[];
-  const [projects, setProjects] = useState<ProjectRow[]>(
-    initialAll.filter((p) => !p.is_featured)
-  );
-  const [featured, setFeatured] = useState<ProjectRow[]>(
-    initialAll.filter((p) => p.is_featured).slice(0, 3)
-  );
-  const [photoMap, setPhotoMap] = useState<Record<string, PhotoRow[]>>(
-    snapshotPhotos as Record<string, PhotoRow[]>
-  );
-  const [loading, setLoading] = useState(false);
+  const initialSplit = splitFeaturedAndRegular(snapshotProjects as ProjectRow[]);
+  const [projects, setProjects] = useState<ProjectRow[]>(initialSplit.regular);
+  const [featured, setFeatured] = useState<ProjectRow[]>(initialSplit.featured);
+  const [photoMap, setPhotoMap] = useState<Record<string, PhotoRow[]>>(snapshotPhotos);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState<CategoryFilter>("all");
   const [filterRoof, setFilterRoof] = useState<RoofFilter>("all");
   const [selected, setSelected] = useState<ProjectRow | null>(null);
 
-  // ─── Fetch only-new projects from the CRM and append ───────────
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -136,31 +113,26 @@ const Portfolio = () => {
         });
         if (invErr) throw invErr;
 
-        const all = (data?.projects ?? []) as ProjectRow[];
-        const crmPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
-
-        // Keep only CRM entries that are NOT part of the frozen snapshot.
-        const newOnly = all.filter((p) => !snapshotProjectIds.has(p.id));
-        const newFeatured = newOnly.filter((p) => p.is_featured);
-        const newRegular = newOnly.filter((p) => !p.is_featured);
+        const apiProjects = (data?.projects ?? []) as ProjectRow[];
+        const apiPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
 
         if (cancelled) return;
 
-        // Snapshot wins on photo-key collisions so frozen originals never get
-        // their photos overwritten by later CRM edits.
-        setPhotoMap((prev) => ({ ...crmPhotos, ...prev }));
+        const mergedProjects = mergePortfolioProjects(snapshotProjects, apiProjects);
+        const { featured: nextFeatured, regular: nextRegular } =
+          splitFeaturedAndRegular(mergedProjects);
 
-        // Append new regular projects after the snapshot's regulars.
-        setProjects((prev) => [...prev, ...newRegular]);
-
-        // Fill remaining featured slots (max 3 total) from new CRM featureds.
-        setFeatured((prev) => {
-          const room = Math.max(0, 3 - prev.length);
-          return room > 0 ? [...prev, ...newFeatured.slice(0, room)] : prev;
-        });
+        setPhotoMap(mergePhotoMaps(snapshotPhotos, apiPhotos));
+        setProjects(nextRegular);
+        setFeatured(nextFeatured);
+        setError(null);
       } catch (e) {
-        // Silent failure: the snapshot is already rendered, so the page is fine.
-        if (!cancelled) setError((e as Error)?.message ?? "Failed to load portfolio");
+        if (!cancelled) {
+          setError((e as Error)?.message ?? "Failed to load portfolio");
+          setPhotoMap(snapshotPhotos);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -169,7 +141,8 @@ const Portfolio = () => {
   }, []);
 
   const hasPhotos = useCallback(
-    (id: string) => (photoMap[id]?.length ?? 0) > 0,
+    (id: string) =>
+      (photoMap[id]?.some(photoHasDisplayableImage) ?? false),
     [photoMap]
   );
 
@@ -474,6 +447,7 @@ function PortfolioCard({
   showFeatured?: boolean;
 }) {
   const hero = pickHeroPhoto(photos);
+  const heroSrc = hero ? photoDisplaySrc(hero) : null;
   return (
     <button
       type="button"
@@ -482,9 +456,9 @@ function PortfolioCard({
       className="text-left group bg-card rounded-2xl overflow-hidden border border-border hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full"
     >
       <div className="relative w-full aspect-[16/10] bg-muted overflow-hidden">
-        {hero ? (
+        {hero && heroSrc ? (
           <img
-            src={hero.thumbnail_url || hero.photo_url}
+            src={heroSrc}
             alt={portfolioPhotoAlt(project, hero)}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
@@ -520,12 +494,6 @@ function PortfolioCard({
           </span>
         )}
         <h3 className="text-lg font-bold text-foreground line-clamp-2">{project.name}</h3>
-        {project.address && (
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <MapPin className="w-4 h-4 shrink-0" />
-            <span className="truncate">{project.address}</span>
-          </div>
-        )}
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Eye className="w-4 h-4 shrink-0" />
           <span>
@@ -553,12 +521,15 @@ function ProjectDetail({
   photos: PhotoRow[];
   onClose: () => void;
 }) {
-  const beforePhotos = photos.filter((p) => p.photo_tag === "before");
-  const afterPhotos = photos.filter((p) => p.photo_tag === "after");
+  const galleryPhotos = photos.filter(photoHasDisplayableImage);
+  const beforePhotos = galleryPhotos.filter((p) => p.photo_tag === "before");
+  const afterPhotos = galleryPhotos.filter((p) => p.photo_tag === "after");
   const primaryBefore =
     beforePhotos.find((p) => p.is_highlighted_before) || beforePhotos[0];
   const primaryAfter =
     afterPhotos.find((p) => p.is_highlighted_after) || afterPhotos[0];
+  const primaryAfterSrc = primaryAfter ? photoDisplaySrc(primaryAfter) : null;
+  const primaryBeforeSrc = primaryBefore ? photoDisplaySrc(primaryBefore) : null;
 
   const [sliderPct, setSliderPct] = useState(50);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -566,14 +537,14 @@ function ProjectDetail({
 
   const next = useCallback(() => {
     setLightboxIdx((idx) =>
-      idx === null ? null : (idx + 1) % photos.length
+      idx === null ? null : (idx + 1) % galleryPhotos.length
     );
-  }, [photos.length]);
+  }, [galleryPhotos.length]);
   const prev = useCallback(() => {
     setLightboxIdx((idx) =>
-      idx === null ? null : (idx - 1 + photos.length) % photos.length
+      idx === null ? null : (idx - 1 + galleryPhotos.length) % galleryPhotos.length
     );
-  }, [photos.length]);
+  }, [galleryPhotos.length]);
 
   // keyboard nav for lightbox + ESC closes detail
   useEffect(() => {
@@ -655,15 +626,9 @@ function ProjectDetail({
                 {project.name}
               </h3>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-muted-foreground">
-                {project.address && (
-                  <span className="inline-flex items-center gap-1.5 max-w-full">
-                    <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    <span className="break-words">{project.address}</span>
-                  </span>
-                )}
                 <span className="inline-flex items-center gap-1.5">
                   <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  {photos.length} photos
+                  {galleryPhotos.length} photos
                 </span>
                 <span>Completed {formatMonth(project.created_at)}</span>
                 {(project.project_category ||
@@ -700,22 +665,26 @@ function ProjectDetail({
                         }}
                         onTouchStart={(e) => startDrag(e.touches[0].clientX)}
                       >
-                        <img
-                          src={primaryAfter.photo_url}
-                          alt={portfolioPhotoAlt(project, primaryAfter)}
-                          className="absolute inset-0 w-full h-full object-cover"
-                          draggable={false}
-                        />
+                        {primaryAfterSrc && (
+                          <img
+                            src={primaryAfterSrc}
+                            alt={portfolioPhotoAlt(project, primaryAfter!)}
+                            className="absolute inset-0 w-full h-full object-cover"
+                            draggable={false}
+                          />
+                        )}
                         <div
                           className="absolute inset-0 overflow-hidden"
                           style={{ clipPath: `inset(0 ${100 - sliderPct}% 0 0)` }}
                         >
-                          <img
-                            src={primaryBefore.photo_url}
-                            alt={portfolioPhotoAlt(project, primaryBefore)}
-                            className="absolute inset-0 w-full h-full object-cover"
-                            draggable={false}
-                          />
+                          {primaryBeforeSrc && (
+                            <img
+                              src={primaryBeforeSrc}
+                              alt={portfolioPhotoAlt(project, primaryBefore!)}
+                              className="absolute inset-0 w-full h-full object-cover"
+                              draggable={false}
+                            />
+                          )}
                         </div>
                         <div
                           className="absolute top-0 bottom-0 w-0.5 bg-white shadow-lg pointer-events-none"
@@ -748,10 +717,10 @@ function ProjectDetail({
                     </>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                      {primaryBefore && (
+                      {primaryBefore && primaryBeforeSrc && (
                         <div className="relative">
                           <img
-                            src={primaryBefore.photo_url}
+                            src={primaryBeforeSrc}
                             alt={portfolioPhotoAlt(project, primaryBefore)}
                             className="w-full aspect-[4/3] object-cover rounded-lg sm:rounded-xl"
                             loading="lazy"
@@ -761,10 +730,10 @@ function ProjectDetail({
                           </span>
                         </div>
                       )}
-                      {primaryAfter && (
+                      {primaryAfter && primaryAfterSrc && (
                         <div className="relative">
                           <img
-                            src={primaryAfter.photo_url}
+                            src={primaryAfterSrc}
                             alt={portfolioPhotoAlt(project, primaryAfter)}
                             className="w-full aspect-[4/3] object-cover rounded-lg sm:rounded-xl"
                             loading="lazy"
@@ -788,27 +757,30 @@ function ProjectDetail({
             )}
 
             {/* Photo gallery */}
-            {photos.length > 0 && (
+            {galleryPhotos.length > 0 && (
               <div className="bg-card rounded-xl sm:rounded-2xl shadow-lg overflow-hidden border border-border">
                 <div className="px-3 sm:px-6 py-3 sm:py-5 border-b border-border bg-muted/30">
                   <h4 className="text-lg sm:text-2xl font-bold text-foreground">
                     Project Gallery
                   </h4>
                   <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                    {photos.length} photos showcasing the work
+                    {galleryPhotos.length} photos showcasing the work
                   </p>
                 </div>
                 <div className="p-3 sm:p-6 grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
-                  {photos.map((photo, i) => (
+                  {galleryPhotos.map((photo, i) => {
+                    const thumbSrc = photoDisplaySrc(photo);
+                    if (!thumbSrc) return null;
+                    return (
                     <button
                       key={photo.id}
                       type="button"
                       onClick={() => setLightboxIdx(i)}
-                      aria-label={`View ${portfolioPhotoAlt(project, photo)} (${i + 1} of ${photos.length})`}
+                      aria-label={`View ${portfolioPhotoAlt(project, photo)} (${i + 1} of ${galleryPhotos.length})`}
                       className="relative group aspect-square rounded-md sm:rounded-lg overflow-hidden bg-muted cursor-pointer"
                     >
                       <img
-                        src={photo.thumbnail_url || photo.photo_url}
+                        src={thumbSrc}
                         alt={portfolioPhotoAlt(project, photo)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
@@ -827,7 +799,8 @@ function ProjectDetail({
                         <Eye className="w-5 h-5 sm:w-6 sm:h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -846,7 +819,7 @@ function ProjectDetail({
       </div>
 
       {/* Lightbox */}
-      {lightboxIdx !== null && photos[lightboxIdx] && (
+      {lightboxIdx !== null && galleryPhotos[lightboxIdx] && (
         <div
           className="fixed inset-0 z-[60] bg-black/95 flex items-center justify-center p-3 sm:p-6"
           onClick={() => setLightboxIdx(null)}
@@ -863,9 +836,9 @@ function ProjectDetail({
             <X className="w-5 h-5 sm:w-6 sm:h-6" />
           </button>
           <div className="absolute top-3 left-3 sm:top-4 sm:left-4 text-white text-xs sm:text-sm bg-black/40 rounded-full px-2.5 py-1">
-            {lightboxIdx + 1} / {photos.length}
+            {lightboxIdx + 1} / {galleryPhotos.length}
           </div>
-          {photos.length > 1 && (
+          {galleryPhotos.length > 1 && (
             <>
               <button
                 type="button"
@@ -891,16 +864,22 @@ function ProjectDetail({
               </button>
             </>
           )}
-          <img
-            src={photos[lightboxIdx].photo_url}
-            alt={portfolioPhotoAlt(project, photos[lightboxIdx])}
-            className="max-w-full max-h-full object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-          {photos[lightboxIdx].caption && (
+          {(() => {
+            const lb = galleryPhotos[lightboxIdx];
+            const lbSrc = lb ? photoDisplaySrc(lb) : null;
+            return lbSrc ? (
+              <img
+                src={lbSrc}
+                alt={portfolioPhotoAlt(project, lb)}
+                className="max-w-full max-h-full object-contain"
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : null;
+          })()}
+          {galleryPhotos[lightboxIdx].caption && (
             <div className="absolute bottom-3 sm:bottom-6 left-0 right-0 text-center px-4 sm:px-6">
               <p className="text-white/90 text-xs sm:text-sm bg-black/50 rounded-md inline-block px-3 py-1.5 max-w-full">
-                {photos[lightboxIdx].caption}
+                {galleryPhotos[lightboxIdx].caption}
               </p>
             </div>
           )}
