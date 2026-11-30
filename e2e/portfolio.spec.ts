@@ -4,6 +4,10 @@ const SIGNED =
   "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/full.jpeg?token=test";
 const SIGNED_THUMB =
   "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/thumbs/full.jpeg?token=test";
+const SIGNED_BEFORE =
+  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/before-full.jpeg?token=test";
+const SIGNED_BEFORE_THUMB =
+  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/thumbs/before-full.jpeg?token=test";
 
 const MINI_JPEG = Buffer.from(
   "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGn/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQL/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AX//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/AX//2Q==",
@@ -27,6 +31,17 @@ const MOCK_BODY = {
   ],
   photos: {
     "mock-project-1": [
+      {
+        id: "mock-photo-before",
+        project_id: "mock-project-1",
+        photo_url: SIGNED_BEFORE,
+        thumbnail_url: SIGNED_BEFORE_THUMB,
+        caption: null,
+        photo_tag: "before",
+        is_highlighted_before: true,
+        is_highlighted_after: false,
+        uploaded_at: "2026-01-14T12:00:00Z",
+      },
       {
         id: "mock-photo-1",
         project_id: "mock-project-1",
@@ -97,10 +112,16 @@ test.describe("Portfolio page", () => {
       .getByRole("button", { name: /View project details: Flat Roof, Berkeley/i })
       .click();
 
+    const compareAfter = page.locator('[class*="z-50"] img[src*="projects/mock/full.jpeg"]');
+    const compareBefore = page.locator('[class*="z-50"] img[src*="projects/mock/before-full.jpeg"]');
+    await expect(compareAfter).toBeVisible();
+    await expect(compareBefore).toBeVisible();
+    await expect(compareAfter).not.toHaveAttribute("src", /thumbs/);
+    await expect(compareBefore).not.toHaveAttribute("src", /thumbs/);
+
     await page
       .locator('[class*="z-50"] button')
-      .filter({ has: page.locator('img[src*="thumbs/"]') })
-      .first()
+      .filter({ has: page.locator('img[src*="thumbs/full.jpeg"]') })
       .click();
 
     const lightboxImg = page.locator('[class*="z-\\[60\\]"] img[src*="object/sign"]');

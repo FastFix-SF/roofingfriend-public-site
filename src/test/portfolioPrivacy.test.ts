@@ -1,13 +1,17 @@
 import { describe, it, expect } from "vitest";
 import {
-  containsStreetAddress,
-  formatMarketingName,
-  looksLikePersonDashAddress,
-  looksLikeStreetAddressTitle,
+  containsSensitiveMarketingText,
+  parseCityFromAddressString,
   resolvePublicProjectName,
+  looksLikePersonDashAddress,
   sanitizeProjectDescription,
   portfolioPhotoAltText,
 } from "@/lib/portfolioPrivacy";
+import {
+  formatMarketingNameFromProject,
+  inferCityFromProject,
+  resolvePublicProjectNameFromProject,
+} from "@/lib/portfolioPrivacyCore.mjs";
 import type { PortfolioPhoto, PortfolioProject } from "@/lib/portfolioTypes";
 
 const LIVE_NAME = "Brian Dougherty - 1711 Tenth St, Berkeley, CA 94710";
@@ -31,8 +35,10 @@ function baseProject(overrides: Partial<PortfolioProject> = {}): PortfolioProjec
 describe("portfolioPrivacy", () => {
   it("detects person-dash-address and ordinal street patterns", () => {
     expect(looksLikePersonDashAddress(LIVE_NAME)).toBe(true);
-    expect(looksLikeStreetAddressTitle("138 Gilmartin Dr")).toBe(true);
-    expect(containsStreetAddress("Work at 1711 Tenth St")).toBe(true);
+    expect(looksLikePersonDashAddress("Jane Doe - Berkeley")).toBe(true);
+    expect(
+      looksLikePersonDashAddress("Valley View Elementary - Transitional Kindergarten Bldg 2")
+    ).toBe(false);
   });
 
   it("replaces live API name shape with roof type and city", () => {
@@ -41,22 +47,47 @@ describe("portfolioPrivacy", () => {
     expect(sanitizeProjectDescription(project.description)).toBeNull();
   });
 
-  it("keeps already-safe marketing titles", () => {
-    expect(resolvePublicProjectName(baseProject({ name: "Metal Panels, Tiburon" }))).toBe(
-      "Metal Panels, Tiburon"
-    );
+  it("scrubs phone, email, budget, and NAME - phone shapes", () => {
+    expect(containsSensitiveMarketingText("Chris - 415-555-1234 Ext.7")).toBe(true);
+    expect(containsSensitiveMarketingText("crew@roofingfriend.com")).toBe(true);
+    expect(containsSensitiveMarketingText("Budget: $48,720.91")).toBe(true);
+    expect(containsSensitiveMarketingText("Fernanda Garcia signed the contract")).toBe(true);
+    expect(containsSensitiveMarketingText("1711 Tenth St cleanup")).toBe(true);
+    expect(containsSensitiveMarketingText("Unit #4B")).toBe(true);
+    expect(containsSensitiveMarketingText("138 Main work")).toBe(true);
   });
 
-  it("formats fallback when city unknown", () => {
+  it("parses Union City from bullet address without hyphenated street false positive", () => {
     expect(
-      formatMarketingName(
-        baseProject({
-          name: "999 Nowhere",
-          roof_type: null,
-          address: null,
-        })
-      )
-    ).toBe("Roofing, Bay Area");
+      parseCityFromAddressString("33300 Alvarado-Niles Rd • Union City, California 94587")
+    ).toBe("Union City");
+    const alvarado: PortfolioProject = {
+      ...baseProject({
+        id: "alvarado",
+        name: "33300 Alvarado-Niles Rd",
+        address: "33300 Alvarado-Niles Rd • Union City, California 94587",
+        roof_type: "Standing Seam",
+        description: null,
+      }),
+    };
+    expect(resolvePublicProjectNameFromProject(alvarado)).toBe("Standing Seam, Union City");
+  });
+
+  it("parses Tiburon from Gilmartin snapshot row", () => {
+    const gilmartin: PortfolioProject = {
+      id: "918d8fb4-b392-45c5-af40-132c43e0f1c9",
+      name: "138 Gilmartin Dr",
+      address: "138 Gilmartin Drive, Tiburon",
+      description: null,
+      project_type: null,
+      project_category: "Residential",
+      roof_type: "Metal Panels",
+      is_public: true,
+      is_featured: true,
+      created_at: "2025-08-13T21:35:31Z",
+    };
+    expect(inferCityFromProject(gilmartin)).toBe("Tiburon");
+    expect(formatMarketingNameFromProject(gilmartin)).toBe("Metal Panels, Tiburon");
   });
 
   it("alt text omits street tokens", () => {

@@ -21,7 +21,7 @@ import {
   type PortfolioPhoto,
   type PortfolioProject,
 } from "@/lib/portfolioMerge";
-import { portfolioPhotoAltText } from "@/lib/portfolioPrivacy";
+import { photoMapsUrlsEqual, portfolioPhotoAltText, sanitizeProjectDescription } from "@/lib/portfolioPrivacy";
 import {
   ArrowLeft,
   ArrowRight,
@@ -89,31 +89,38 @@ const Portfolio = () => {
   const [filterCategory, setFilterCategory] = useState<CategoryFilter>("all");
   const [filterRoof, setFilterRoof] = useState<RoofFilter>("all");
   const [selected, setSelected] = useState<ProjectRow | null>(null);
+  const fetchGeneration = useRef(0);
 
   const loadPortfolio = useCallback(async (opts?: { silent?: boolean }) => {
+    const generation = ++fetchGeneration.current;
     if (!opts?.silent) setLoading(true);
     try {
       const { data, error: invErr } = await supabase.functions.invoke("get-portfolio", {
         body: { tenantId: ROOFINGFRIEND_TENANT_ID },
       });
       if (invErr) throw invErr;
+      if (generation !== fetchGeneration.current) return;
 
       const apiProjects = (data?.projects ?? []) as ProjectRow[];
       const apiPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
       const view = buildPortfolioViewFromApi(apiProjects, apiPhotos);
 
-      setPhotoMap(view.photoMap);
+      setPhotoMap((prev) =>
+        photoMapsUrlsEqual(prev, view.photoMap) ? prev : view.photoMap
+      );
       setProjects(view.projects);
       setFeatured(view.featured);
       setError(null);
     } catch (e) {
+      if (generation !== fetchGeneration.current) return;
+      if (opts?.silent) return;
       const fallback = buildPortfolioViewOnApiFailure();
       setError((e as Error)?.message ?? "Failed to load portfolio");
       setPhotoMap(fallback.photoMap);
       setProjects(fallback.projects);
       setFeatured(fallback.featured);
     } finally {
-      if (!opts?.silent) setLoading(false);
+      if (!opts?.silent && generation === fetchGeneration.current) setLoading(false);
     }
   }, []);
 
@@ -519,6 +526,7 @@ function ProjectDetail({
     afterPhotos.find((p) => p.is_highlighted_after) || afterPhotos[0];
   const primaryAfterSrc = primaryAfter ? photoFullSizeSrc(primaryAfter) : null;
   const primaryBeforeSrc = primaryBefore ? photoFullSizeSrc(primaryBefore) : null;
+  const safeDescription = sanitizeProjectDescription(project.description);
 
   const [sliderPct, setSliderPct] = useState(50);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -739,9 +747,9 @@ function ProjectDetail({
             )}
 
             {/* Description */}
-            {project.description && (
+            {safeDescription && (
               <p className="text-sm sm:text-base text-foreground/80 leading-relaxed whitespace-pre-line break-words">
-                {project.description}
+                {safeDescription}
               </p>
             )}
 

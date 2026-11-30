@@ -29,27 +29,12 @@ if (!res.ok) {
 }
 
 const data = await res.json();
-
-const stripStorageUrls = (photos) => {
-  const out = {};
-  for (const [projectId, rows] of Object.entries(photos ?? {})) {
-    out[projectId] = (rows ?? []).map((row) => ({
-      ...row,
-      photo_url: "",
-      thumbnail_url: null,
-    }));
-  }
-  return out;
-};
-
-const projects = (data.projects ?? []).map((p) => ({ ...p, address: null }));
-const out = {
-  projects,
-  photos: stripStorageUrls(data.photos ?? {}),
-};
-writeFileSync("src/data/portfolio-snapshot.json", JSON.stringify(out, null, 2));
+writeFileSync(
+  "src/data/portfolio-snapshot.json",
+  JSON.stringify({ projects: data.projects ?? [], photos: data.photos ?? {} }, null, 2)
+);
 console.log(
-  `Snapshot written: ${out.projects.length} projects, ${Object.keys(out.photos).length} photo groups.`
+  `Snapshot written: ${data.projects?.length ?? 0} projects, ${Object.keys(data.photos ?? {}).length} photo groups.`
 );
 
 await import("./sanitize-snapshot-privacy.mjs");

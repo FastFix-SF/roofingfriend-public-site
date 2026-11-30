@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import {
+  containsStreetAddress,
+  resolvePublicProjectNameFromProject,
+  shouldReplaceDisplayName,
+} from "../src/lib/portfolioPrivacyCore.mjs";
 
 const distAssets = "dist/assets";
 if (!existsSync(distAssets)) {
@@ -20,20 +25,72 @@ const blob = portfolioChunks
   .map((f) => readFileSync(join(distAssets, f), "utf8"))
   .join("\n");
 
+const ALLOWLIST = ["123 Main St, City, CA"];
+
+function stripAllowlisted(text) {
+  let out = text;
+  for (const phrase of ALLOWLIST) {
+    out = out.split(phrase).join("");
+  }
+  return out;
+}
+
+const scrubbed = stripAllowlisted(blob);
+const leaks = [];
+
 const streetHits =
-  blob.match(
-    /\b\d{1,6}\s+[\w'.-]{2,40}\s+(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane)\b/gi
+  scrubbed.match(
+    /\b\d{1,6}\s+[\w'.-]{2,50}\s+(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane)\b/gi
   ) ?? [];
+for (const hit of streetHits) {
+  leaks.push(`dist-street:${hit}`);
+}
 
-const blocklist = ["Gilmartin", "1711 Tenth", "Brian Dougherty", "Pendergast"];
+if (/(?:\b\d{3}[-.\s)]?\d{3}[-.\s]?\d{4}\b|\(\d{3}\)\s*\d{3})/.test(scrubbed)) {
+  leaks.push("dist-phone");
+}
+if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(scrubbed)) {
+  leaks.push("dist-email");
+}
+if (/Budget\s*:\s*\$|(?:^|[^a-zA-Z])\$\s*[\d,]{4,}/.test(scrubbed)) {
+  leaks.push("dist-money");
+}
 
-const leaks = [
-  ...streetHits.filter((h, i, arr) => arr.indexOf(h) === i),
-  ...blocklist.filter((t) => blob.includes(t)),
+const blocklist = [
+  "Gilmartin",
+  "1711 Tenth",
+  "Brian Dougherty",
+  "Pendergast",
+  "Fernanda Garcia",
+  "Ext.7",
+  "Kuiko texis",
 ];
+for (const token of blocklist) {
+  if (scrubbed.includes(token)) leaks.push(`dist-blocklist:${token}`);
+}
+
+const snapshotPath = "src/data/portfolio-snapshot.json";
+if (existsSync(snapshotPath)) {
+  const data = JSON.parse(readFileSync(snapshotPath, "utf8"));
+  for (const p of data.projects ?? []) {
+    if (p.description) leaks.push(`snapshot-description:${p.id}`);
+    if (p.address) leaks.push(`snapshot-address:${p.id}`);
+    if (p.name !== resolvePublicProjectNameFromProject(p)) {
+      leaks.push(`snapshot-name-unresolved:${p.name?.slice(0, 40)}`);
+    }
+    if (shouldReplaceDisplayName(p.name) || containsStreetAddress(p.name)) {
+      leaks.push(`snapshot-bad-name:${p.name?.slice(0, 40)}`);
+    }
+  }
+  for (const rows of Object.values(data.photos ?? {})) {
+    for (const row of rows) {
+      if (row.caption) leaks.push(`snapshot-caption:${row.id}`);
+    }
+  }
+}
 
 if (leaks.length) {
-  console.error("Portfolio dist contains possible street/PII tokens:", leaks.slice(0, 20));
+  console.error("Portfolio dist privacy check failed:", [...new Set(leaks)].slice(0, 25));
   process.exit(1);
 }
 
