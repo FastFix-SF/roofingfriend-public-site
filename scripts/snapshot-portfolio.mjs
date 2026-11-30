@@ -51,3 +51,5 @@ writeFileSync("src/data/portfolio-snapshot.json", JSON.stringify(out, null, 2));
 console.log(
   `Snapshot written: ${out.projects.length} projects, ${Object.keys(out.photos).length} photo groups.`
 );
+
+await import("./sanitize-snapshot-privacy.mjs");

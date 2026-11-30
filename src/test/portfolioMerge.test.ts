@@ -3,19 +3,25 @@ import {
   mergePhotoMaps,
   mergePortfolioProjects,
   sanitizePhotoMapForDisplay,
-  photoDisplaySrc,
+  photoThumbnailSrc,
+  photoFullSizeSrc,
   collectDisplayUrls,
-  looksLikeStreetAddressTitle,
+  isUnsafePublicStorageUrl,
   type PortfolioPhoto,
   type PortfolioProject,
 } from "@/lib/portfolioMerge";
+import { resolvePublicProjectName } from "@/lib/portfolioPrivacy";
 
 const PROJECT_ID = "918d8fb4-b392-45c5-af40-132c43e0f1c9";
 
 const publicUrl =
   "https://example.supabase.co/storage/v1/object/public/project-photos/projects/x/photo.jpeg";
+const renderPublic =
+  "https://example.supabase.co/render/image/public/project-photos/thumb.jpeg";
 const signedUrl =
   "https://example.supabase.co/storage/v1/object/sign/project-photos/projects/x/photo.jpeg?token=abc";
+const signedThumb =
+  "https://example.supabase.co/storage/v1/object/sign/project-photos/projects/x/thumbs/photo.jpeg?token=abc";
 
 function makePhoto(overrides: Partial<PortfolioPhoto> = {}): PortfolioPhoto {
   return {
@@ -33,24 +39,24 @@ function makePhoto(overrides: Partial<PortfolioPhoto> = {}): PortfolioPhoto {
 }
 
 describe("portfolioMerge", () => {
-  it("replaces snapshot public URLs with API signed URLs for the same project", () => {
-    const snapshot = {
-      [PROJECT_ID]: [makePhoto()],
-    };
-    const api = {
-      [PROJECT_ID]: [
-        makePhoto({
-          photo_url: signedUrl,
-          thumbnail_url: signedUrl.replace("photo", "thumb"),
-        }),
-      ],
-    };
+  it("rejects any /object/public/ bucket and /render/image/public/", () => {
+    expect(isUnsafePublicStorageUrl(publicUrl)).toBe(true);
+    expect(isUnsafePublicStorageUrl("https://x/object/public/other-bucket/z")).toBe(true);
+    expect(isUnsafePublicStorageUrl(renderPublic)).toBe(true);
+    expect(isUnsafePublicStorageUrl(signedUrl)).toBe(false);
+  });
 
-    const merged = mergePhotoMaps(snapshot, api);
-    expect(merged[PROJECT_ID][0].photo_url).toContain("/object/sign/");
-    expect(collectDisplayUrls(merged).every((u) => !u.includes("/object/public/"))).toBe(
-      true
+  it("replaces snapshot public URLs with API signed URLs for the same project", () => {
+    const merged = mergePhotoMaps(
+      { [PROJECT_ID]: [makePhoto()] },
+      {
+        [PROJECT_ID]: [
+          makePhoto({ photo_url: signedUrl, thumbnail_url: signedThumb }),
+        ],
+      }
     );
+    expect(merged[PROJECT_ID][0].photo_url).toContain("/object/sign/");
+    expect(collectDisplayUrls(merged).every((u) => !isUnsafePublicStorageUrl(u))).toBe(true);
   });
 
   it("overlays API project names and clears address", () => {
@@ -69,58 +75,46 @@ describe("portfolioMerge", () => {
       },
     ];
     const api: PortfolioProject[] = [
-      {
-        ...snapshot[0],
-        name: "Metal Panels, Tiburon",
-        address: null,
-      },
+      { ...snapshot[0], name: "Metal Panels, Tiburon", address: null },
     ];
-
     const merged = mergePortfolioProjects(snapshot, api);
     expect(merged[0].name).toBe("Metal Panels, Tiburon");
     expect(merged[0].address).toBeNull();
   });
 
-  it("appends API-only project ids", () => {
-    const snapshot: PortfolioProject[] = [];
-    const api: PortfolioProject[] = [
-      {
-        id: "new-project",
-        name: "Flat Roof, San Francisco",
-        address: null,
-        description: null,
-        project_type: null,
-        project_category: "Commercial",
-        roof_type: "Flat Roof",
-        is_public: true,
-        is_featured: false,
-        created_at: "2026-01-01T00:00:00Z",
-      },
-    ];
-    const merged = mergePortfolioProjects(snapshot, api);
-    expect(merged).toHaveLength(1);
-    expect(merged[0].id).toBe("new-project");
+  it("sanitizes snapshot street titles at merge time", () => {
+    const merged = mergePortfolioProjects(
+      [
+        {
+          id: "snap",
+          name: "Brian Dougherty - 1711 Tenth St, Berkeley, CA 94710",
+          address: null,
+          description: "1711 Tenth St",
+          project_type: null,
+          project_category: "Residential",
+          roof_type: "Flat Roof",
+          is_public: true,
+          is_featured: false,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      []
+    );
+    expect(merged[0].name).toBe("Flat Roof, Berkeley");
+    expect(merged[0].description).toBeNull();
+    expect(resolvePublicProjectName(merged[0])).toBe("Flat Roof, Berkeley");
   });
 
   it("sanitizes snapshot-only photos so no public URL is displayable", () => {
-    const map = { [PROJECT_ID]: [makePhoto()] };
-    const sanitized = sanitizePhotoMapForDisplay(map);
+    const sanitized = sanitizePhotoMapForDisplay({ [PROJECT_ID]: [makePhoto()] });
     expect(Object.keys(sanitized)).toHaveLength(0);
-    expect(photoDisplaySrc(makePhoto())).toBeNull();
+    expect(photoThumbnailSrc(makePhoto())).toBeNull();
   });
 
-  it("detects street-address-style snapshot titles", () => {
-    expect(looksLikeStreetAddressTitle("138 Gilmartin Dr")).toBe(true);
-    expect(looksLikeStreetAddressTitle("Flat Roof, San Francisco")).toBe(false);
-  });
-
-  it("never exposes /object/public/ through collectDisplayUrls after merge", () => {
-    const merged = mergePhotoMaps(
-      { [PROJECT_ID]: [makePhoto()] },
-      { [PROJECT_ID]: [makePhoto({ photo_url: signedUrl })] }
-    );
-    const urls = collectDisplayUrls(merged);
-    expect(urls.some((u) => u.includes("/object/public/project-photos/"))).toBe(false);
-    expect(urls[0]).toContain("/object/sign/");
+  it("photoFullSizeSrc prefers full photo_url over thumbnail", () => {
+    const photo = makePhoto({ photo_url: signedUrl, thumbnail_url: signedThumb });
+    expect(photoThumbnailSrc(photo)).toContain("/thumbs/");
+    expect(photoFullSizeSrc(photo)).not.toContain("/thumbs/");
+    expect(photoFullSizeSrc(photo)).toContain("/projects/x/photo.jpeg");
   });
 });

@@ -10,14 +10,18 @@ import {
   snapshotPhotos,
 } from "@/data/portfolioSnapshot";
 import {
-  mergePhotoMaps,
-  mergePortfolioProjects,
-  photoDisplaySrc,
+  buildPortfolioViewFromApi,
+  buildPortfolioViewOnApiFailure,
+} from "@/lib/portfolioData";
+import {
+  photoFullSizeSrc,
   photoHasDisplayableImage,
+  photoThumbnailSrc,
   splitFeaturedAndRegular,
   type PortfolioPhoto,
   type PortfolioProject,
 } from "@/lib/portfolioMerge";
+import { portfolioPhotoAltText } from "@/lib/portfolioPrivacy";
 import {
   ArrowLeft,
   ArrowRight,
@@ -69,24 +73,6 @@ function pickHeroPhoto(photos: PhotoRow[]): PhotoRow | null {
   );
 }
 
-// Use recorded project facts, not invented visual details, when a photo has no useful caption.
-function portfolioPhotoAlt(project: ProjectRow, photo: PhotoRow): string {
-  const caption = photo.caption?.trim();
-  if (caption && !/^(before|after|photo|image)(?:[\s_-]*\d+)?[.!]?$/i.test(caption)) {
-    return caption;
-  }
-
-  if (photo.photo_tag === "before") {
-    return `Existing roof before roofing work at ${project.name}`;
-  }
-
-  const roof = project.roof_type?.trim();
-  const subject = roof ? `${roof} roofing` : "Roofing work";
-  return photo.photo_tag === "after"
-    ? `${subject} after completion at ${project.name}`
-    : `${subject} at ${project.name}`;
-}
-
 function formatMonth(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -104,41 +90,44 @@ const Portfolio = () => {
   const [filterRoof, setFilterRoof] = useState<RoofFilter>("all");
   const [selected, setSelected] = useState<ProjectRow | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error: invErr } = await supabase.functions.invoke("get-portfolio", {
-          body: { tenantId: ROOFINGFRIEND_TENANT_ID },
-        });
-        if (invErr) throw invErr;
+  const loadPortfolio = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
+    try {
+      const { data, error: invErr } = await supabase.functions.invoke("get-portfolio", {
+        body: { tenantId: ROOFINGFRIEND_TENANT_ID },
+      });
+      if (invErr) throw invErr;
 
-        const apiProjects = (data?.projects ?? []) as ProjectRow[];
-        const apiPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
+      const apiProjects = (data?.projects ?? []) as ProjectRow[];
+      const apiPhotos = (data?.photos ?? {}) as Record<string, PhotoRow[]>;
+      const view = buildPortfolioViewFromApi(apiProjects, apiPhotos);
 
-        if (cancelled) return;
-
-        const mergedProjects = mergePortfolioProjects(snapshotProjects, apiProjects);
-        const { featured: nextFeatured, regular: nextRegular } =
-          splitFeaturedAndRegular(mergedProjects);
-
-        setPhotoMap(mergePhotoMaps(snapshotPhotos, apiPhotos));
-        setProjects(nextRegular);
-        setFeatured(nextFeatured);
-        setError(null);
-      } catch (e) {
-        if (!cancelled) {
-          setError((e as Error)?.message ?? "Failed to load portfolio");
-          setPhotoMap(snapshotPhotos);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      setPhotoMap(view.photoMap);
+      setProjects(view.projects);
+      setFeatured(view.featured);
+      setError(null);
+    } catch (e) {
+      const fallback = buildPortfolioViewOnApiFailure();
+      setError((e as Error)?.message ?? "Failed to load portfolio");
+      setPhotoMap(fallback.photoMap);
+      setProjects(fallback.projects);
+      setFeatured(fallback.featured);
+    } finally {
+      if (!opts?.silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadPortfolio();
+  }, [loadPortfolio]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void loadPortfolio({ silent: true });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [loadPortfolio]);
 
   const hasPhotos = useCallback(
     (id: string) =>
@@ -238,7 +227,7 @@ const Portfolio = () => {
       </section>
 
       {/* ─── Featured (max 3) ──────────────────────────────────────── */}
-      {featuredWithPhotos.length > 0 && (
+      {!loading && !error && featuredWithPhotos.length > 0 && (
         <section className="bg-muted/30 py-12 sm:py-16">
           <div className="max-w-6xl mx-auto px-4">
             <div className="text-center mb-8 sm:mb-12">
@@ -447,7 +436,7 @@ function PortfolioCard({
   showFeatured?: boolean;
 }) {
   const hero = pickHeroPhoto(photos);
-  const heroSrc = hero ? photoDisplaySrc(hero) : null;
+  const heroSrc = hero ? photoThumbnailSrc(hero) : null;
   return (
     <button
       type="button"
@@ -459,7 +448,7 @@ function PortfolioCard({
         {hero && heroSrc ? (
           <img
             src={heroSrc}
-            alt={portfolioPhotoAlt(project, hero)}
+            alt={portfolioPhotoAltText(project, hero)}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
             decoding="async"
@@ -528,8 +517,8 @@ function ProjectDetail({
     beforePhotos.find((p) => p.is_highlighted_before) || beforePhotos[0];
   const primaryAfter =
     afterPhotos.find((p) => p.is_highlighted_after) || afterPhotos[0];
-  const primaryAfterSrc = primaryAfter ? photoDisplaySrc(primaryAfter) : null;
-  const primaryBeforeSrc = primaryBefore ? photoDisplaySrc(primaryBefore) : null;
+  const primaryAfterSrc = primaryAfter ? photoFullSizeSrc(primaryAfter) : null;
+  const primaryBeforeSrc = primaryBefore ? photoFullSizeSrc(primaryBefore) : null;
 
   const [sliderPct, setSliderPct] = useState(50);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -668,7 +657,7 @@ function ProjectDetail({
                         {primaryAfterSrc && (
                           <img
                             src={primaryAfterSrc}
-                            alt={portfolioPhotoAlt(project, primaryAfter!)}
+                            alt={portfolioPhotoAltText(project, primaryAfter!)}
                             className="absolute inset-0 w-full h-full object-cover"
                             draggable={false}
                           />
@@ -680,7 +669,7 @@ function ProjectDetail({
                           {primaryBeforeSrc && (
                             <img
                               src={primaryBeforeSrc}
-                              alt={portfolioPhotoAlt(project, primaryBefore!)}
+                              alt={portfolioPhotoAltText(project, primaryBefore!)}
                               className="absolute inset-0 w-full h-full object-cover"
                               draggable={false}
                             />
@@ -721,7 +710,7 @@ function ProjectDetail({
                         <div className="relative">
                           <img
                             src={primaryBeforeSrc}
-                            alt={portfolioPhotoAlt(project, primaryBefore)}
+                            alt={portfolioPhotoAltText(project, primaryBefore)}
                             className="w-full aspect-[4/3] object-cover rounded-lg sm:rounded-xl"
                             loading="lazy"
                           />
@@ -734,7 +723,7 @@ function ProjectDetail({
                         <div className="relative">
                           <img
                             src={primaryAfterSrc}
-                            alt={portfolioPhotoAlt(project, primaryAfter)}
+                            alt={portfolioPhotoAltText(project, primaryAfter)}
                             className="w-full aspect-[4/3] object-cover rounded-lg sm:rounded-xl"
                             loading="lazy"
                           />
@@ -769,19 +758,19 @@ function ProjectDetail({
                 </div>
                 <div className="p-3 sm:p-6 grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
                   {galleryPhotos.map((photo, i) => {
-                    const thumbSrc = photoDisplaySrc(photo);
+                    const thumbSrc = photoThumbnailSrc(photo);
                     if (!thumbSrc) return null;
                     return (
                     <button
                       key={photo.id}
                       type="button"
                       onClick={() => setLightboxIdx(i)}
-                      aria-label={`View ${portfolioPhotoAlt(project, photo)} (${i + 1} of ${galleryPhotos.length})`}
+                      aria-label={`View ${portfolioPhotoAltText(project, photo)} (${i + 1} of ${galleryPhotos.length})`}
                       className="relative group aspect-square rounded-md sm:rounded-lg overflow-hidden bg-muted cursor-pointer"
                     >
                       <img
                         src={thumbSrc}
-                        alt={portfolioPhotoAlt(project, photo)}
+                        alt={portfolioPhotoAltText(project, photo)}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
                       />
@@ -866,11 +855,11 @@ function ProjectDetail({
           )}
           {(() => {
             const lb = galleryPhotos[lightboxIdx];
-            const lbSrc = lb ? photoDisplaySrc(lb) : null;
+            const lbSrc = lb ? photoFullSizeSrc(lb) : null;
             return lbSrc ? (
               <img
                 src={lbSrc}
-                alt={portfolioPhotoAlt(project, lb)}
+                alt={portfolioPhotoAltText(project, lb)}
                 className="max-w-full max-h-full object-contain"
                 onClick={(e) => e.stopPropagation()}
               />

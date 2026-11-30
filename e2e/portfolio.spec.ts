@@ -1,17 +1,22 @@
 import { test, expect } from "@playwright/test";
 
 const SIGNED =
-  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/photo.jpeg?token=test";
+  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/full.jpeg?token=test";
 const SIGNED_THUMB =
-  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/thumb.jpeg?token=test";
+  "https://fedlvxiqevyuzeprsknu.supabase.co/storage/v1/object/sign/project-photos/projects/mock/thumbs/full.jpeg?token=test";
+
+const MINI_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGn/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQL/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AX//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/AX//2Q==",
+  "base64"
+);
 
 const MOCK_BODY = {
   projects: [
     {
       id: "mock-project-1",
-      name: "Flat Roof, San Francisco",
+      name: "Brian Dougherty - 1711 Tenth St, Berkeley, CA 94710",
       address: null,
-      description: null,
+      description: "Cleanup at 1711 Tenth St",
       project_type: "commercial",
       project_category: "Commercial",
       roof_type: "Flat Roof",
@@ -27,7 +32,7 @@ const MOCK_BODY = {
         project_id: "mock-project-1",
         photo_url: SIGNED,
         thumbnail_url: SIGNED_THUMB,
-        caption: null,
+        caption: "1711 Tenth St — after",
         photo_tag: "after",
         is_highlighted_before: false,
         is_highlighted_after: true,
@@ -46,14 +51,27 @@ test.describe("Portfolio page", () => {
         body: JSON.stringify(MOCK_BODY),
       });
     });
+
+    await page.route("**/object/sign/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/jpeg",
+        body: MINI_JPEG,
+      });
+    });
   });
 
-  test("renders signed portfolio images and no public bucket URLs", async ({ page }) => {
+  test("renders signed portfolio images, marketing titles, and full-size lightbox", async ({
+    page,
+  }) => {
     await page.goto("/portfolio");
 
-    await expect(page.getByRole("heading", { name: "Flat Roof, San Francisco" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Flat Roof, Berkeley" })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByText(/1711 Tenth/i)).toHaveCount(0);
+    await expect(page.getByText(/Brian Dougherty/i)).toHaveCount(0);
+    await expect(page.getByText(/Gilmartin/i)).toHaveCount(0);
 
     const imgs = page.locator("img[src]");
     const count = await imgs.count();
@@ -62,21 +80,33 @@ test.describe("Portfolio page", () => {
     for (let i = 0; i < count; i++) {
       const src = await imgs.nth(i).getAttribute("src");
       if (!src) continue;
-      if (src.includes("project-photos")) {
-        expect(src).not.toContain("/object/public/project-photos/");
+      if (src.includes("/object/public/") || src.includes("/render/image/public/")) {
+        throw new Error(`public storage url in img: ${src}`);
       }
     }
 
-    await expect(page.locator(`img[src*="object/sign/project-photos"]`).first()).toBeVisible();
+    const cardThumb = page.locator(`img[src*="thumbs/full.jpeg"]`).first();
+    await expect(cardThumb).toBeVisible();
 
-    await page.getByRole("button", { name: /View project details: Flat Roof, San Francisco/i }).click();
-    await expect(
-      page.locator('[class*="z-50"] h3', { hasText: "Flat Roof, San Francisco" })
-    ).toBeVisible();
+    const naturalWidth = await cardThumb.evaluate((img: HTMLImageElement) => {
+      return img.naturalWidth;
+    });
+    expect(naturalWidth).toBeGreaterThan(0);
 
-    const detailImgs = page.locator('[class*="z-50"] img[src*="object/sign"]');
-    await expect(detailImgs.first()).toBeVisible();
+    await page
+      .getByRole("button", { name: /View project details: Flat Roof, Berkeley/i })
+      .click();
 
-    await expect(page.getByText(/138 Gilmartin/i)).toHaveCount(0);
+    await page
+      .locator('[class*="z-50"] button')
+      .filter({ has: page.locator('img[src*="thumbs/"]') })
+      .first()
+      .click();
+
+    const lightboxImg = page.locator('[class*="z-\\[60\\]"] img[src*="object/sign"]');
+    await expect(lightboxImg).toBeVisible();
+    const lbSrc = await lightboxImg.getAttribute("src");
+    expect(lbSrc).toContain("/projects/mock/full.jpeg");
+    expect(lbSrc).not.toContain("/thumbs/");
   });
 });
