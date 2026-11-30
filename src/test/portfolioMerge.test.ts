@@ -88,7 +88,7 @@ describe("portfolioMerge", () => {
         {
           id: "snap",
           name: "Brian Dougherty - 1711 Tenth St, Berkeley, CA 94710",
-          address: null,
+          address: "Berkeley, CA 94710",
           description: "1711 Tenth St",
           project_type: null,
           project_category: "Residential",

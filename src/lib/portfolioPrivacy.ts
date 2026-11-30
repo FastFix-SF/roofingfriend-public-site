@@ -41,7 +41,8 @@ export function portfolioPhotoAltText(
 ): string {
   const label = core.resolvePublicProjectNameFromProject(project);
   const roof = core.sanitizePublicRoofType(project.roof_type);
-  const subject = roof !== "Roofing" ? `${roof} roofing` : "Roofing work";
+  const subject =
+    roof !== core.DEFAULT_PUBLIC_ROOF_LABEL ? `${roof} roofing` : "Roofing project";
 
   if (photo.photo_tag === "before") {
     return `Existing roof before roofing work — ${label}`;

@@ -19,7 +19,7 @@ const MOCK_BODY = {
     {
       id: "mock-project-1",
       name: "Brian Dougherty - 1711 Tenth St, Berkeley, CA 94710",
-      address: null,
+      address: "Berkeley, CA 94710",
       description: "Cleanup at 1711 Tenth St",
       project_type: "commercial",
       project_category: "Commercial",

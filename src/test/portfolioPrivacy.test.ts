@@ -100,11 +100,20 @@ describe("portfolioPrivacy", () => {
     expect(
       resolvePublicProjectNameFromProject({
         ...baseProject({
-          name: "VA Seattle Spinal – Roof Replacement",
+          name: "VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing",
           roof_type: "TPO",
         }),
       })
-    ).toContain("VA Seattle");
+    ).toBe("VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing");
+    expect(
+      resolvePublicProjectNameFromProject({
+        ...baseProject({
+          name: "VA Seattle Spinal – Roof Replacement",
+          roof_type: "TPO",
+          address: "Seattle, WA",
+        }),
+      })
+    ).toBe("TPO, Seattle");
   });
 
   it("parses Union City and Tiburon from snapshot-style addresses", () => {
@@ -161,18 +170,23 @@ describe("portfolioPrivacy", () => {
     expect(parseCityFromAddressString("500 Broadway San Carlos, CA 94070")).toBe("San Carlos");
     expect(parseCityFromAddressString("Pleasanton, CA 94002-1234")).toBe("Pleasanton");
     expect(
-      inferCity(baseProject({ name: "Brian Dougherty - Berkeley", address: null }))
+      inferCity(
+        baseProject({
+          name: "Brian Dougherty - Berkeley",
+          address: "Berkeley, CA 94710",
+        })
+      )
     ).toBe("Berkeley");
   });
 
   it("allowlists roof_type for marketing titles, badges, and alt text", () => {
-    expect(sanitizePublicRoofType("Fernanda Garcia")).toBe("Roofing");
+    expect(sanitizePublicRoofType("Fernanda Garcia")).toBe("Roofing Project");
     const proj = baseProject({
       name: "Fernanda Garcia, Oakland",
       roof_type: "Fernanda Garcia",
       address: "3283 Burdeck Dr, Oakland, CA 94602, USA",
     });
-    expect(resolvePublicProjectName(proj)).toBe("Roofing, Oakland");
+    expect(resolvePublicProjectName(proj)).toBe("Roofing Project, Oakland");
     const photo: PortfolioPhoto = {
       id: "ph",
       project_id: "p1",
@@ -186,7 +200,88 @@ describe("portfolioPrivacy", () => {
     };
     const alt = portfolioPhotoAltText(proj, photo);
     expect(alt).not.toMatch(/Fernanda|Garcia/i);
-    expect(alt).toMatch(/Roofing/i);
+    expect(alt).toMatch(/Roofing project/i);
+  });
+
+  it("matches allowlisted cities in bullet addresses (round 5)", () => {
+    expect(parseCityFromAddressString("1654 Clay Dr • Los Altos, CA 94024")).toBe("Los Altos");
+    expect(parseCityFromAddressString("786 Malarin Ave • Santa Clara, California 95050")).toBe(
+      "Santa Clara"
+    );
+    expect(parseCityFromAddressString("2320 Tasso Street • Palo Alto, CA 94301")).toBe("Palo Alto");
+    expect(parseCityFromAddressString("340 Corte Madera Ave • Corte Madera, California 94925")).toBe(
+      "Corte Madera"
+    );
+    const stable = baseProject({
+      name: "Shingles, Oakland",
+      roof_type: "Shingles",
+      address: "3283 Burdeck Dr, Oakland, CA 94602, USA",
+    });
+    expect(resolvePublicProjectName(stable)).toBe("Shingles, Oakland");
+    expect(resolvePublicProjectName({ ...stable, name: "IGNORED", address: "Hayward, CA" })).toBe(
+      "Shingles, Hayward"
+    );
+  });
+
+  it("never publishes emails, dash person tails, or money in titles", () => {
+    const emailCases = [
+      baseProject({
+        name: "Brian Dougherty - jane.doe@gmail.com",
+        roof_type: "Shingles",
+        address: "Berkeley, CA",
+      }),
+      baseProject({
+        name: "Contact jane.doe@example.com",
+        roof_type: "Flat Roof",
+        address: "Oakland, CA",
+      }),
+      baseProject({
+        name: "Shingles, Oakland jane@example.com",
+        roof_type: "Shingles",
+        address: "Oakland, CA",
+      }),
+    ];
+    for (const p of emailCases) {
+      const title = resolvePublicProjectName(p);
+      expect(title).not.toMatch(/@/);
+      expect(title).not.toMatch(/jane|doe|Brian/i);
+    }
+    expect(
+      resolvePublicProjectName(
+        baseProject({
+          name: "Jane Doe – Berkeley",
+          roof_type: "Shingles",
+          address: "Berkeley, CA",
+        })
+      )
+    ).toBe("Shingles, Berkeley");
+    expect(
+      resolvePublicProjectName(
+        baseProject({
+          name: "Jane Doe — Oakland",
+          roof_type: "Flat Roof",
+          address: "Oakland, CA",
+        })
+      )
+    ).toBe("Flat Roof, Oakland");
+    expect(
+      resolvePublicProjectName(
+        baseProject({
+          name: "Shingles, Oakland $4,200",
+          roof_type: "Shingles",
+          address: "Oakland, CA",
+        })
+      )
+    ).toBe("Shingles, Oakland");
+    expect(
+      resolvePublicProjectName(
+        baseProject({
+          name: "VA Medical - Maria Lopez",
+          roof_type: "TPO",
+          address: "Seattle, WA",
+        })
+      )
+    ).toBe("TPO, Seattle");
   });
 
   it("rejects VA person probes but keeps institutional VA titles", () => {
@@ -217,6 +312,15 @@ describe("portfolioPrivacy", () => {
           roof_type: "TPO",
         })
       )
-    ).toContain("VA Seattle");
+    ).toBe("VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing");
+    expect(
+      resolvePublicProjectNameFromProject(
+        baseProject({
+          name: "VA Medical - Maria Lopez",
+          roof_type: "TPO",
+          address: "VA Hospital, Seattle, WA",
+        })
+      )
+    ).not.toBe("VA Medical - Maria Lopez");
   });
 });

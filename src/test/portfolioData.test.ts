@@ -30,7 +30,7 @@ describe("portfolioData", () => {
     const project: PortfolioProject = {
       id: "mix-1",
       name: "Brian Dougherty - 1711 Tenth St, Berkeley, CA",
-      address: null,
+      address: "Berkeley, CA 94710",
       description: null,
       project_type: null,
       project_category: "Residential",

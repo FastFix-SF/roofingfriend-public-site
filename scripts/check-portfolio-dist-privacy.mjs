@@ -2,9 +2,8 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  containsStreetAddress,
+  isAllowlistedPublicTitle,
   resolvePublicProjectNameFromProject,
-  shouldReplaceDisplayName,
 } from "../src/lib/portfolioPrivacyCore.mjs";
 
 const distAssets = "dist/assets";
@@ -87,7 +86,7 @@ if (existsSync(snapshotPath)) {
     if (p.name !== resolvePublicProjectNameFromProject(p)) {
       leaks.push(`snapshot-name-unresolved:${p.name?.slice(0, 40)}`);
     }
-    if (shouldReplaceDisplayName(p.name) || containsStreetAddress(p.name)) {
+    if (!isAllowlistedPublicTitle(p.name)) {
       leaks.push(`snapshot-bad-name:${p.name?.slice(0, 40)}`);
     }
   }

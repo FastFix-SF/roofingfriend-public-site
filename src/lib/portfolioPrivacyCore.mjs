@@ -92,14 +92,128 @@ const VA_INSTITUTIONAL =
 const GEO_CITY_WORD =
   /\b(Valley|City|Canyon|Beach|Hills|Grove|Park|View|Ridge|Harbor|Springs|Island|Heights|Hill|Gate|Creek|Woods|Linda|Mateo|Ramon|Bruno|Carlos|Francisco|Angeles|Diego|Jose|Oakland|Berkeley|Seattle|Helena)\b/i;
 
+export const DEFAULT_PUBLIC_ROOF_LABEL = "Roofing Project";
+export const DEFAULT_PUBLIC_CITY_LABEL = "Bay Area";
+
+/** Exact CRM titles that may ship unchanged on the public portfolio. */
+export const KNOWN_SAFE_TITLES = new Set([
+  "VA Seattle Spinal – Roof Replacement & Plaza TPO Waterproofing",
+]);
+
+/** Canonical city labels — longest matches win (e.g. South San Francisco before San Francisco). */
+export const ALLOWED_CITIES = [
+  "South San Francisco",
+  "San Francisco",
+  "Portola Valley",
+  "Castro Valley",
+  "American Canyon",
+  "Corte Madera",
+  "Los Altos",
+  "Santa Clara",
+  "Palo Alto",
+  "San Carlos",
+  "St Helena",
+  "Daly City",
+  "Foster City",
+  "El Cerrito",
+  "Moss Beach",
+  "San Mateo",
+  "Union City",
+  "Oakland",
+  "Berkeley",
+  "Hayward",
+  "Pleasanton",
+  "Belmont",
+  "San Jose",
+  "Seattle",
+  "Tiburon",
+  "Cupertino",
+  "Mendocino",
+  "Alameda",
+  "Tracy",
+  "Newark",
+  "Sausalito",
+  "Woodacre",
+  "Hillsborough",
+  "Montara",
+  "Kentfield",
+  "Marina",
+  "Pacifica",
+  "Redwood City",
+  "Lafayette",
+  "Walnut Creek",
+  "Danville",
+  "Dublin",
+  "Fremont",
+  "Livermore",
+  "Millbrae",
+  "San Rafael",
+  "San Leandro",
+  "San Lorenzo",
+  "Vallejo",
+  "Burlingame",
+  "Half Moon Bay",
+];
+
+const ALLOWED_CITIES_SORTED = [...ALLOWED_CITIES].sort((a, b) => b.length - a.length);
+
+const ALLOWED_ROOF_LABELS = new Set([...ALLOWED_ROOF_TYPES.values(), DEFAULT_PUBLIC_ROOF_LABEL]);
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function cityPattern(city) {
+  if (city === "St Helena") {
+    return new RegExp("\\bSt\\.?\\s+Helena\\b", "i");
+  }
+  const parts = city.split(/\s+/).map(escapeRegExp);
+  return new RegExp(`\\b${parts.join("\\s+")}\\b`, "i");
+}
+
+const CITY_PATTERNS = ALLOWED_CITIES_SORTED.map((city) => ({
+  city,
+  pattern: cityPattern(city),
+}));
+
+export function matchAllowlistedCityInText(text) {
+  if (!text?.trim()) return null;
+  for (const { city, pattern } of CITY_PATTERNS) {
+    if (pattern.test(text)) return city;
+  }
+  return null;
+}
+
 export function sanitizePublicRoofType(roofType) {
-  if (!roofType?.trim()) return "Roofing";
+  if (!roofType?.trim()) return DEFAULT_PUBLIC_ROOF_LABEL;
   const raw = roofType.trim();
   const key = raw.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
   const spaced = raw.toLowerCase();
   if (ALLOWED_ROOF_TYPES.has(spaced)) return ALLOWED_ROOF_TYPES.get(spaced);
   if (ALLOWED_ROOF_TYPES.has(key)) return ALLOWED_ROOF_TYPES.get(key);
-  return "Roofing";
+  return DEFAULT_PUBLIC_ROOF_LABEL;
+}
+
+function isDegenerateMarketingPair(roof, city) {
+  if (roof.toLowerCase() === city.toLowerCase()) return true;
+  const cityToken = city.toLowerCase();
+  const roofTokens = roof.toLowerCase().split(/\s+/);
+  if (roofTokens.includes(cityToken)) return true;
+  return false;
+}
+
+export function isAllowlistedPublicTitle(name) {
+  const t = name?.trim() ?? "";
+  if (!t) return false;
+  if (KNOWN_SAFE_TITLES.has(t)) return true;
+  const parts = t.split(/,\s*/);
+  if (parts.length !== 2) return false;
+  const roof = parts[0].trim();
+  const city = parts[1].trim();
+  if (!ALLOWED_ROOF_LABELS.has(roof)) return false;
+  if (city !== DEFAULT_PUBLIC_CITY_LABEL && !ALLOWED_CITIES.includes(city)) return false;
+  if (isDegenerateMarketingPair(roof, city)) return false;
+  return true;
 }
 
 export function containsLikelyPersonName(text) {
@@ -162,34 +276,19 @@ export function looksLikePersonCommaCity(name) {
   const m = name.trim().match(/^([A-Za-z][\w\s.'-]+)\s*,\s*([A-Za-z][A-Za-z\s.-]+)$/);
   if (!m) return false;
   const left = m[1].trim();
-  const right = titleCaseCity(m[2].trim());
-  if (!isPlausibleCityName(right)) return false;
+  const right = matchAllowlistedCityInText(m[2].trim());
+  if (!right) return false;
   const roofLike = left.split(/\s+/).every((w) => PERSON_NAME_SKIP.has(w));
   if (roofLike) return false;
   return containsLikelyPersonName(left) || looksLikeInitialsPersonName(left);
 }
 
 export function isValidMarketingProjectTitle(name) {
-  const parts = name.split(/,\s*/);
-  if (parts.length !== 2) return false;
-  const roof = parts[0].trim();
-  const city = titleCaseCity(parts[1].trim());
-  if (!isPlausibleCityName(city)) return false;
-  if (containsLikelyPersonName(roof) || looksLikeInitialsPersonName(roof)) return false;
-  if (looksLikeStreetAddressTitle(roof) || containsStreetAddress(roof)) return false;
-  const canonicalRoof = sanitizePublicRoofType(roof);
-  if (canonicalRoof === "Roofing" && roof.toLowerCase() !== "roofing") return false;
-  return true;
+  return isAllowlistedPublicTitle(name);
 }
 
 export function isKnownSafeInstitutionalTitle(name) {
-  const t = name.trim();
-  if (!/^VA\s+/i.test(t)) return false;
-  if (!VA_INSTITUTIONAL.test(t)) return false;
-  if (containsStreetAddress(t) || PHONE_PATTERN.test(t) || EMAIL_PATTERN.test(t)) return false;
-  if (MONEY_PATTERN.test(t) || UNIT_PATTERN.test(t) || /^\d+\s/.test(t)) return false;
-  if (/\bExt\.?\s*\d+/i.test(t)) return false;
-  return true;
+  return KNOWN_SAFE_TITLES.has(name?.trim() ?? "");
 }
 
 export function shouldReplaceDisplayName(name) {
@@ -219,159 +318,12 @@ export function isPlausibleCityName(city) {
   return true;
 }
 
-const STREET_SUFFIX_TOKEN =
-  /\b(?:St|Street|Dr|Drive|Ave|Avenue|Rd|Road|Way|Ct|Court|Blvd|Boulevard|Ln|Lane|Ter|Terrace|Pl|Place|Cir|Circle)\b/gi;
-
 export function titleCaseCity(city) {
-  return city
-    .trim()
-    .replace(/^\.\s*/, "")
-    .split(/\s+/)
-    .map((w) => {
-      if (/^st\.?$/i.test(w)) return w.toLowerCase() === "st." ? "St." : "St";
-      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-    })
-    .join(" ");
-}
-
-function isSaintStToken(text, match) {
-  if (!/^st\.?$/i.test(match[0])) return false;
-  const before = text.slice(0, match.index).trim();
-  const after = text.slice(match.index + match[0].length).trim().replace(/^,\s*/, "");
-  if (!after) return false;
-  const priorStAsStreet = /\bSt\.?\s*$/i.test(before);
-  if (priorStAsStreet) return false;
-  const priorRealStreet =
-    /\b\d+\s/.test(before) ||
-    /\b(Ave|Avenue|Rd|Road|Dr|Drive|Way|Blvd|Boulevard|Ln|Lane|Ter|Terrace|Pl|Place|Cir|Circle|Street)\b/i.test(
-      before
-    );
-  if (priorRealStreet && /,/.test(before)) return true;
-  if (priorRealStreet) return false;
-  return /^[A-Za-z]/.test(after);
-}
-
-export function extractCityAfterLastStreetSuffix(text) {
-  const matches = [...text.matchAll(STREET_SUFFIX_TOKEN)];
-  const real = [];
-  for (const m of matches) {
-    if (isSaintStToken(text, m)) continue;
-    real.push(m);
-  }
-  if (real.length >= 2 && /^st\.?$/i.test(real[real.length - 1][0])) {
-    const tail = real[real.length - 1];
-    const beforeTail = text.slice(0, tail.index).trim();
-    const afterTail = text
-      .slice(tail.index + tail[0].length)
-      .trim()
-      .replace(/^,\s*/, "")
-      .replace(/^\.\s*/, "")
-      .trim();
-    if (/^[A-Za-z][A-Za-z.-]+$/.test(afterTail) && /\bSt\.?\s*$/i.test(beforeTail)) {
-      real.pop();
-    }
-  }
-  if (!real.length) return null;
-  const last = real[real.length - 1];
-  const before = text.slice(0, last.index).trim();
-  let after = text
-    .slice(last.index + last[0].length)
-    .trim()
-    .replace(/^,\s*/, "")
-    .replace(/^\.\s*/, "")
-    .trim();
-  if (/^st\.?$/i.test(last[0]) && /^[A-Za-z][A-Za-z.-]+$/.test(after)) {
-    if (
-      /\b(Ave|Avenue|Rd|Road|Dr|Drive|Way|Blvd|Ln|Lane|Street)\b/i.test(before) &&
-      !/\bSt\.?\s*$/i.test(before)
-    ) {
-      after = `St ${after}`;
-    }
-  }
-  after = peelStateZipFromCityFragment(after);
-  if (after && isPlausibleCityName(after)) return titleCaseCity(after);
-  return null;
-}
-
-function peelStateZipFromCityFragment(fragment) {
-  if (!fragment?.trim()) return "";
-  let s = fragment.trim().replace(/^,\s*/, "");
-  const stateMatch = s.match(
-    /^(.*?)(?:,\s*(?:CA|California|WA|Washington|[A-Z]{2}))(?:\s*,?\s*\d{5}(?:-\d{4})?)?\s*$/i
-  );
-  if (stateMatch) s = stateMatch[1].trim();
-  return s;
-}
-
-function stripCountrySuffix(s) {
-  return s.trim().replace(/,\s*US(A)?\s*$/i, "");
-}
-
-function inferCityFromBeforeState(beforeState) {
-  const fromStreet = extractCityAfterLastStreetSuffix(beforeState);
-  if (fromStreet) return fromStreet;
-
-  const withoutNumber = beforeState.replace(/^\d+\s+[\w\s'.-]+?\s+(?=[A-Za-z])/u, "").trim();
-  if (withoutNumber && isPlausibleCityName(withoutNumber)) return titleCaseCity(withoutNumber);
-
-  const parts = beforeState.split(/\s*,\s*/);
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const candidate = titleCaseCity(parts[i].trim());
-    if (isPlausibleCityName(candidate)) return candidate;
-  }
-
-  if (isPlausibleCityName(beforeState)) return titleCaseCity(beforeState);
-
-  return null;
+  return matchAllowlistedCityInText(city) ?? city.trim();
 }
 
 export function parseCityFromAddressString(address) {
-  if (!address?.trim()) return null;
-  let s = stripCountrySuffix(address);
-
-  const bullet = s.match(/•\s*([^,•]+)/);
-  if (bullet) {
-    const part = bullet[1].trim();
-    const cityOnly = part.match(/^([A-Za-z][A-Za-z\s.-]+?)(?:\s+California|\s+CA|\s*,?\s*\d{5})?$/i);
-    if (cityOnly) {
-      const city = titleCaseCity(cityOnly[1].trim());
-      if (isPlausibleCityName(city)) return city;
-    }
-  }
-
-  const withZip = s.match(
-    /^(.*?),?\s*(CA|California|WA|Washington|[A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\s*(?:,\s*(?:US|USA))?\s*$/i
-  );
-  if (withZip) {
-    const beforeState = withZip[1].trim();
-    const fromBefore = inferCityFromBeforeState(beforeState);
-    if (fromBefore) return fromBefore;
-  }
-
-  const stateOnly = s.match(/^(.*?),\s*(CA|California|WA|Washington|[A-Z]{2})\s*$/i);
-  if (stateOnly) {
-    const fromBefore = inferCityFromBeforeState(stateOnly[1].trim());
-    if (fromBefore) return fromBefore;
-  }
-
-  const simpleComma = s.match(/,\s*([A-Za-z][A-Za-z\s.-]{2,40})\s*$/);
-  if (simpleComma) {
-    const city = titleCaseCity(simpleComma[1].trim());
-    if (isPlausibleCityName(city) && !/^\d/.test(city)) return city;
-  }
-
-  const spacedDash = s.match(/\s+-\s+([A-Za-z][A-Za-z\s.-]{2,40})\s*$/);
-  if (spacedDash) {
-    const city = titleCaseCity(spacedDash[1].trim());
-    if (isPlausibleCityName(city)) return city;
-  }
-
-  const inline = extractCityAfterLastStreetSuffix(s);
-  if (inline) return inline;
-
-  if (isPlausibleCityName(s)) return titleCaseCity(s);
-
-  return null;
+  return matchAllowlistedCityInText(address);
 }
 
 export function extractAddressPartFromName(name) {
@@ -382,40 +334,31 @@ export function extractAddressPartFromName(name) {
 }
 
 export function inferCityFromProject(project) {
-  const fromAddress = parseCityFromAddressString(project.address);
+  const fromAddress = matchAllowlistedCityInText(project.address);
   if (fromAddress) return fromAddress;
-
-  const rawName = project.name?.trim() ?? "";
-  const nameLooksLikePerson =
-    looksLikePersonCommaCity(rawName) || looksLikeInitialsPersonName(rawName);
-
-  if (!nameLooksLikePerson) {
-    const fromName = parseCityFromAddressString(extractAddressPartFromName(project.name));
-    if (fromName) return fromName;
-
-    const dashRight = extractAddressPartFromName(project.name);
-    if (dashRight && !containsStreetAddress(dashRight) && !PHONE_PATTERN.test(dashRight)) {
-      const bare = dashRight.split(/,\s*/)[0].trim();
-      if (isPlausibleCityName(bare)) return titleCaseCity(bare);
-    }
-  }
-
-  return null;
+  return matchAllowlistedCityInText(project.description);
 }
 
 export function formatMarketingNameFromProject(project) {
   const roof = sanitizePublicRoofType(project.roof_type);
-  const city = inferCityFromProject(project) || "Bay Area";
+  const city = inferCityFromProject(project) ?? DEFAULT_PUBLIC_CITY_LABEL;
+  if (isDegenerateMarketingPair(roof, city)) {
+    return `${roof}, ${DEFAULT_PUBLIC_CITY_LABEL}`;
+  }
   return `${roof}, ${city}`;
 }
 
 export function resolvePublicProjectNameFromProject(project) {
   const raw = project.name?.trim() ?? "";
+  if (KNOWN_SAFE_TITLES.has(raw)) return raw;
   const marketing = formatMarketingNameFromProject(project);
-  if (!raw) return marketing;
-  if (isKnownSafeInstitutionalTitle(raw)) return raw;
-  if (looksLikePersonCommaCity(raw) || shouldReplaceDisplayName(raw)) return marketing;
-  if (isValidMarketingProjectTitle(raw)) return raw;
+  if (
+    !project.address?.trim() &&
+    !project.description?.trim() &&
+    isAllowlistedPublicTitle(raw)
+  ) {
+    return raw;
+  }
   return marketing;
 }
 
