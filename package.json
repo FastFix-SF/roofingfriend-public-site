@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "check:dist-privacy": "node scripts/check-portfolio-dist-privacy.mjs",
     "test:watch": "vitest",
     "snapshot:portfolio": "node scripts/snapshot-portfolio.mjs"
   },
