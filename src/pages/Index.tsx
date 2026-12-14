@@ -80,8 +80,8 @@ const Index = () => {
         <meta property="og:description" content="Standing seam, R-Panel, Multi-V & TPO metal roofing across the San Francisco Bay Area. Veteran-owned and California-licensed." />
         <meta property="og:url" content="https://roofingfriend.com/" />
         <meta property="og:type" content="website" />
-        <meta property="og:image" content="https://tesla-clone-delight.lovable.app/homepage-metal-roof-share.jpg" />
-        <meta name="twitter:image" content="https://tesla-clone-delight.lovable.app/homepage-metal-roof-share.jpg" />
+        <meta property="og:image" content="https://roofingfriend.com/homepage-metal-roof-share.jpg" />
+        <meta name="twitter:image" content="https://roofingfriend.com/homepage-metal-roof-share.jpg" />
       </Helmet>
       <div className="pb-20 md:pb-16">
         <Navbar />
