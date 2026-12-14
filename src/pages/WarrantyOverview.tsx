@@ -109,6 +109,7 @@ const WarrantyOverview = () => (
 
     {/* Category Cards */}
     <section id="categories" className="bg-background flex flex-col items-start pt-4 md:pt-6 pb-4">
+      <h2 className="sr-only">Metal roof warranty options by property type</h2>
       <div className="w-full px-4 md:px-10 lg:px-12">
         <div className="flex overflow-x-auto gap-4 pb-4 snap-x snap-mandatory scrollbar-hide">
           {warrantyCategories.map((cat) => {

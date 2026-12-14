@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -15,9 +15,10 @@ interface SlideData {
 
 interface SecondarySliderProps {
   slides: SlideData[];
+  heading?: ReactNode;
 }
 
-const SecondarySlider = ({ slides }: SecondarySliderProps) => {
+const SecondarySlider = ({ slides, heading }: SecondarySliderProps) => {
   const [emblaRef, emblaApi] = useEmblaCarousel({ align: "start", loop: false, slidesToScroll: 1, dragFree: true });
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
@@ -38,7 +39,7 @@ const SecondarySlider = ({ slides }: SecondarySliderProps) => {
 
   return (
     <section className="bg-background flex flex-col items-start pt-4 md:pt-6 pb-4">
-      <h2 className="sr-only">Metal roof warranty coverage by property type</h2>
+      {heading ?? <h2 className="sr-only">Metal roof warranty coverage by property type</h2>}
       <div className="relative w-full px-4 md:px-10 lg:px-12">
         <div ref={emblaRef} className="overflow-hidden">
           <div className="flex">

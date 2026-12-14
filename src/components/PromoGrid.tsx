@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import SmartImage from "@/components/ui/SmartImage";
 import { useBooking } from "@/hooks/useBooking";
 import promoOffers from "@/assets/promo-offers.jpg";
@@ -9,12 +10,16 @@ import promoStandingSeamWebp from "@/assets/slide-standing-seam.webp";
 import promoVeteran from "@/assets/hero-veteran-government-roofing.jpg";
 import promoVeteranWebp from "@/assets/hero-veteran-government-roofing.webp";
 
-const PromoGrid = () => {
+interface PromoGridProps {
+  heading?: ReactNode;
+}
+
+const PromoGrid = ({ heading }: PromoGridProps) => {
   const { openBooking } = useBooking();
   return (
     <section className="bg-background py-8 md:py-12">
       <div className="w-full px-4 md:px-10 lg:px-12 py-8 space-y-4">
-        <h2 className="sr-only">Offers, referral program and roofing programs</h2>
+        {heading ?? <h2 className="sr-only">Offers, referral program and roofing programs</h2>}
         {/* Top row: two banner cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Current Offers */}

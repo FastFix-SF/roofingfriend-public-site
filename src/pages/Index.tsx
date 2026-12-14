@@ -87,10 +87,10 @@ const Index = () => {
         <Navbar />
         <h1 className="sr-only">Bay Area Metal Roofing Services — The Roofing Friend</h1>
         <HeroSection slides={heroSlides} />
-        <VehicleSlider />
-        <PromoGrid />
+        <VehicleSlider heading={<h2 className="sr-only">Metal roofing systems we install</h2>} />
+        <PromoGrid heading={<h2 className="sr-only">Roofing offers, referrals and company programs</h2>} />
         <ChargingSectionWrapper />
-        <SecondarySlider slides={secondarySlides} />
+        <SecondarySlider slides={secondarySlides} heading={<h2 className="sr-only">Metal roof warranty coverage by property type</h2>} />
         <Footer />
         <BottomBar />
       </div>

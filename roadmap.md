@@ -1,5 +1,7 @@
 # SEO content correction
 
+- [x] Correct skipped heading levels, label major homepage sections, and remove the unavailable AI-search action. Verified one H1, no skipped heading levels, and no unlabeled content sections across 68 public routes; search results render without browser errors and build OK. Live site requires publishing.
+
 - [x] Clarify the homepage and Reviews main headings while keeping one H1 per page.
 - [x] Replace generic portfolio photo descriptions across cards, comparisons, galleries, and lightboxes.
 - [x] Verify rendered pages and record the completed SEO correction.

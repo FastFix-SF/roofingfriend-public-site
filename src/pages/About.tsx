@@ -68,6 +68,7 @@ const About = () => (
 
     {/* Mission */}
     <section className="py-16 md:py-20 px-6 lg:px-12 bg-background">
+      <h2 className="sr-only">Our veteran-owned Bay Area roofing company</h2>
       <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
         <div>
           <p className="text-sm font-medium text-cta-gold uppercase tracking-widest mb-2">Veteran-Built · California-Licensed #1067709</p>

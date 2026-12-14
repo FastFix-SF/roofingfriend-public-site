@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -20,7 +20,11 @@ const vehicles = [
   { image: slideTpo, webp: slideTpoWebp, category: "", title: "TPO Commercial", alt: "White TPO flat roof membrane on a commercial building", subtitle: "Energy-Efficient Flat Roofs for Business", primaryCta: "Get a TPO Roof Quote", secondaryCta: "View Projects", learnMoreLink: "/commercial-roofing" },
 ];
 
-const VehicleSlider = () => {
+interface VehicleSliderProps {
+  heading?: ReactNode;
+}
+
+const VehicleSlider = ({ heading }: VehicleSliderProps) => {
   const { openBooking } = useBooking();
   const [emblaRef, emblaApi] = useEmblaCarousel({ align: "start", loop: false, slidesToScroll: 1, dragFree: true });
   const [canScrollPrev, setCanScrollPrev] = useState(false);
@@ -44,7 +48,7 @@ const VehicleSlider = () => {
 
   return (
     <section className="bg-background flex flex-col items-start pt-4 md:pt-6 pb-4">
-      <h2 className="sr-only">Metal roofing systems we install</h2>
+      {heading ?? <h2 className="sr-only">Metal roofing systems we install</h2>}
       <div className="relative w-full px-4 md:px-10 lg:px-12">
 
         <div ref={emblaRef} className="overflow-hidden cursor-grab active:cursor-grabbing">

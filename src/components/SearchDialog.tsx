@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, Sparkles, ArrowRight } from "lucide-react";
+import { Search, X, ArrowRight } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { searchItems, type SearchItem } from "@/lib/search-data";
 
@@ -188,12 +188,8 @@ const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
           )}
         </div>
 
-        {/* Footer — AI placeholder */}
-        <div className="border-t border-border px-5 py-3 flex items-center justify-between">
-          <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <Sparkles size={14} />
-            <span>Ask AI a question instead</span>
-          </button>
+        {/* Keyboard shortcut */}
+        <div className="border-t border-border px-5 py-3 flex items-center justify-end">
           <kbd className="hidden sm:inline-flex items-center gap-0.5 text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded border border-border/50 font-mono">
             ⌘K
           </kbd>

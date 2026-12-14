@@ -193,6 +193,7 @@ const NeighborhoodPage = () => {
 
       {/* Local trust signals */}
       <section className="py-14 md:py-20 px-6 lg:px-12">
+        <h2 className="sr-only">Why choose our {neighborhood.name} roofing team</h2>
         <div className="max-w-5xl mx-auto grid sm:grid-cols-3 gap-6 text-center">
           {[
             {

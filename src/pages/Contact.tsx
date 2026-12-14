@@ -113,6 +113,7 @@ const Contact = () => {
 
       {/* Contact Cards */}
       <section className="py-16 md:py-20 px-6 lg:px-12 bg-background">
+        <h2 className="sr-only">Contact information</h2>
         <div className="max-w-5xl mx-auto grid md:grid-cols-3 gap-6 mb-16">
           <a href="tel:+15109162408" className="flex flex-col items-center text-center bg-secondary rounded-lg p-8 hover:shadow-md transition-shadow">
             <Phone size={28} className="text-cta-gold mb-3" />
