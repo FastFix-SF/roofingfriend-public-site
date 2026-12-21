@@ -215,8 +215,9 @@ const CutAndDropDialog = ({ open, onOpenChange }: Props) => {
               </h3>
               <div className="space-y-3">
                 <div>
-                  <label className={labelClass}>Full name *</label>
+                  <label htmlFor="cd-full-name" className={labelClass}>Full name *</label>
                   <input
+                    id="cd-full-name"
                     type="text"
                     value={form.name}
                     onChange={(e) => update("name", e.target.value)}
@@ -226,8 +227,9 @@ const CutAndDropDialog = ({ open, onOpenChange }: Props) => {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Phone</label>
+                  <label htmlFor="cd-phone" className={labelClass}>Phone</label>
                   <input
+                    id="cd-phone"
                     type="tel"
                     value={form.phone}
                     onChange={(e) => update("phone", e.target.value)}
@@ -236,8 +238,9 @@ const CutAndDropDialog = ({ open, onOpenChange }: Props) => {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Email</label>
+                  <label htmlFor="cd-email" className={labelClass}>Email</label>
                   <input
+                    id="cd-email"
                     type="email"
                     value={form.email}
                     onChange={(e) => update("email", e.target.value)}

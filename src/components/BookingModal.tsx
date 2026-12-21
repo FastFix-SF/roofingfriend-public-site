@@ -342,6 +342,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose }) => {
                 <p className="text-sm text-gray-600 mt-2">We'll check if we service your area</p>
               </div>
               <input
+                aria-label="ZIP code"
                 type="text" inputMode="numeric" maxLength={5} value={zip}
                 onChange={(e) => { setZip(e.target.value.replace(/\D/g, '').slice(0, 5)); setZipError(''); }}
                 onKeyDown={(e) => e.key === 'Enter' && handleZipContinue()}
