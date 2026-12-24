@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * One-time / on-demand snapshot of the live portfolio coming from the CRM.
- * Writes src/data/portfolio-snapshot.json. After this, Portfolio.tsx treats
- * those entries as frozen originals and only appends *new* CRM projects on top.
+ * On-demand snapshot of portfolio metadata from get-portfolio (names/cities only).
+ * sanitize-snapshot-privacy.mjs strips all storage URLs (public and signed) so
+ * committed JSON never holds tokens — live photos always come from the API.
  *
  * Re-run with: npm run snapshot:portfolio
  */
@@ -29,8 +29,12 @@ if (!res.ok) {
 }
 
 const data = await res.json();
-const out = { projects: data.projects ?? [], photos: data.photos ?? {} };
-writeFileSync("src/data/portfolio-snapshot.json", JSON.stringify(out, null, 2));
-console.log(
-  `Snapshot written: ${out.projects.length} projects, ${Object.keys(out.photos).length} photo groups.`
+writeFileSync(
+  "src/data/portfolio-snapshot.json",
+  JSON.stringify({ projects: data.projects ?? [], photos: data.photos ?? {} }, null, 2)
 );
+console.log(
+  `Snapshot written: ${data.projects?.length ?? 0} projects, ${Object.keys(data.photos ?? {}).length} photo groups.`
+);
+
+await import("./sanitize-snapshot-privacy.mjs");
